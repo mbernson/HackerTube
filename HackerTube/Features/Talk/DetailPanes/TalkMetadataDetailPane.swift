@@ -10,8 +10,21 @@ import MediaCCCApi
 
 struct TalkMetadataDetailPane: View {
     let talk: Talk
-    @Binding var selectedRecording: Recording?
     var viewModel: TalkViewModel
+    @Environment(PlaybackController.self) private var playback
+    @Environment(AppCoordinator.self) private var coordinator
+
+    /// Selects a recording and, when this talk is loaded in the shared player, switches playback to it.
+    private var selectedRecording: Binding<Recording?> {
+        Binding {
+            viewModel.selectedRecording
+        } set: { recording in
+            viewModel.selectedRecording = recording
+            if let recording, playback.currentTalk?.id == talk.id {
+                coordinator.play(talk: talk, recording: recording)
+            }
+        }
+    }
 
     var body: some View {
         VStack(alignment: .leading, spacing: 20) {
@@ -29,6 +42,9 @@ struct TalkMetadataDetailPane: View {
             if !talk.persons.isEmpty {
                 PresentersLabel(presenterNames: talk.persons)
             }
+
+            // Recording
+            RecordingSelectionView(recordings: viewModel.recordings, selectedRecording: selectedRecording)
 
             // Copyright
             CopyrightView(talk: talk, viewModel: viewModel)
@@ -64,7 +80,9 @@ private struct CopyrightView: View {
 }
 
 #Preview {
-    @Previewable @State var selectedRecording: Recording? = .example
     @Previewable @State var viewModel = TalkViewModel()
-    TalkMetadataDetailPane(talk: .example, selectedRecording: $selectedRecording, viewModel: viewModel)
+    let playback = PlaybackController()
+    TalkMetadataDetailPane(talk: .example, viewModel: viewModel)
+        .environment(playback)
+        .environment(AppCoordinator(playback: playback))
 }

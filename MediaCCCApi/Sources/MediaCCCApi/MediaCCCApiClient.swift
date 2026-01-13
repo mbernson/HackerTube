@@ -229,31 +229,12 @@ public final class MediaCCCApiClient: Sendable {
         try await get(url(path: ["recordings", String(id)]))
     }
 
-    /// Fetches the recordings embedded in an event and returns the ones playable on
-    /// Apple platforms, HD and video first.
+    /// Fetches all recordings embedded in an event, including formats that can't be played on Apple platforms.
     ///
-    /// Recordings arrive embedded in the event `show` response, so this is a single
-    /// request. The MIME filtering below overlaps with `RecordingChooser` in the app
-    /// and should eventually be consolidated there.
+    /// Recordings arrive embedded in the event `show` response, so this is a single request.
     public func recordings(for talk: Talk) async throws -> [Recording] {
         let response: TalkExtended = try await get(url(path: ["events", talk.guid]))
-        guard let recordings = response.recordings else {
-            return []
-        }
-        return
-            recordings
-            // Remove formats Apple doesn't support
-            .filter { !$0.mimeType.contains("opus") }
-            .filter { !$0.mimeType.contains("webm") }
-            .filter { !$0.mimeType.starts(with: "application") }
-            // Put the HD versions first
-            .sorted(by: { lhs, rhs in
-                lhs.isHighQuality && !rhs.isHighQuality
-            })
-            // Put the audio versions last
-            .sorted(by: { lhs, rhs in
-                !lhs.isAudio && rhs.isAudio
-            })
+        return response.recordings ?? []
     }
 }
 

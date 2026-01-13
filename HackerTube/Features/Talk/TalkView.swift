@@ -12,24 +12,28 @@ struct TalkView: View {
     let talk: Talk
     /// Whether playback of the preferred recording starts as soon as it is known.
     var autoplay = false
-    @State private var selectedRecording: Recording?
     @State private var viewModel = TalkViewModel()
     @State private var error: Error?
     @Environment(AppCoordinator.self) private var coordinator
+    @Environment(PlaybackController.self) private var playback
 
     var body: some View {
         Group {
             #if os(tvOS) || os(visionOS)
             TalkViewTV(talk: talk, viewModel: viewModel)
             #else
-            TalkViewDefault(talk: talk, selectedRecording: $selectedRecording, viewModel: viewModel)
+            TalkViewDefault(talk: talk, viewModel: viewModel)
             #endif
         }
         .task(id: talk) {
             guard talk != viewModel.currentTalk else { return }
             do {
                 try await viewModel.loadRecordings(for: talk)
-                if autoplay, let recording = viewModel.preferredRecording {
+                // When returning to the talk that is playing, show the recording that is actually playing.
+                if playback.currentTalk?.id == talk.id, let currentRecording = playback.currentRecording {
+                    viewModel.selectedRecording = currentRecording
+                }
+                if autoplay, let recording = viewModel.selectedRecording {
                     coordinator.play(talk: talk, recording: recording)
                 }
             } catch is CancellationError {
@@ -53,7 +57,6 @@ struct TalkView: View {
 /// Talk View with an inline player, used on iOS and macOS.
 private struct TalkViewDefault: View {
     let talk: Talk
-    @Binding var selectedRecording: Recording?
     var viewModel: TalkViewModel
 
     @State var selectedDetailPane: TalkDetailPane = .about
@@ -66,7 +69,7 @@ private struct TalkViewDefault: View {
         VStack {
             TalkVideoPlayerView(
                 talk: talk,
-                preferredRecording: viewModel.preferredRecording
+                preferredRecording: viewModel.selectedRecording
             )
 
             Picker("Mode", selection: $selectedDetailPane) {
@@ -82,7 +85,7 @@ private struct TalkViewDefault: View {
                 case .about:
                     TalkAboutDetailPane(talk: talk)
                 case .metadata:
-                    TalkMetadataDetailPane(talk: talk, selectedRecording: $selectedRecording, viewModel: viewModel)
+                    TalkMetadataDetailPane(talk: talk, viewModel: viewModel)
                 }
             }
             .safeAreaPadding()
@@ -93,7 +96,7 @@ private struct TalkViewDefault: View {
 /// Talk View that is specific to tvOS and visionOS.
 private struct TalkViewTV: View {
     let talk: Talk
-    var viewModel: TalkViewModel
+    @Bindable var viewModel: TalkViewModel
     @Environment(AppCoordinator.self) private var coordinator
     @FocusState private var isWatchButtonFocused: Bool
 
@@ -119,15 +122,20 @@ private struct TalkViewTV: View {
                 HStack(alignment: .top) {
                     VStack {
                         Button {
-                            if let recording = viewModel.preferredRecording {
+                            if let recording = viewModel.selectedRecording {
                                 coordinator.play(talk: talk, recording: recording)
                             }
                         } label: {
                             Label("Watch", systemImage: "play.fill")
                                 .padding(.horizontal, 64)
                         }
-                        .disabled(viewModel.preferredRecording == nil)
+                        .disabled(viewModel.selectedRecording == nil)
                         .focused($isWatchButtonFocused)
+
+                        RecordingSelectionView(
+                            recordings: viewModel.recordings,
+                            selectedRecording: $viewModel.selectedRecording
+                        )
                     }
 
                     VStack(alignment: .leading) {
@@ -165,7 +173,7 @@ private struct TalkViewTV: View {
             .safeAreaPadding()
             #endif
         }
-        .onChange(of: viewModel.preferredRecording != nil) { _, canWatch in
+        .onChange(of: viewModel.selectedRecording != nil) { _, canWatch in
             // Move focus into the content once the Watch button is enabled. Without this, focus can remain on the
             // tab bar, e.g. when the talk was opened from a deep link, and Menu would then exit the app.
             guard canWatch else { return }
