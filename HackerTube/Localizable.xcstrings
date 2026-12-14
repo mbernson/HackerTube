@@ -1,6 +1,148 @@
 {
   "sourceLanguage" : "en",
   "strings" : {
+    "%@" : {
+
+    },
+    "%@ · %@" : {
+      "comment" : "App Intents: subtitle of a talk: its speakers and its conference.",
+      "shouldTranslate" : false
+    },
+    "%@ has no talks yet." : {
+      "comment" : "App Intents: error when a conference has no talks. The argument is the conference title.",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ hat noch keine Vorträge."
+          }
+        },
+        "nl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ heeft nog geen talks."
+          }
+        }
+      }
+    },
+    "%lld conferences" : {
+      "comment" : "App Intents: a number of conferences.",
+      "localizations" : {
+        "de" : {
+          "variations" : {
+            "plural" : {
+              "one" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "%lld Konferenz"
+                }
+              },
+              "other" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "%lld Konferenzen"
+                }
+              }
+            }
+          }
+        },
+        "en" : {
+          "variations" : {
+            "plural" : {
+              "one" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "%lld conference"
+                }
+              },
+              "other" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "%lld conferences"
+                }
+              }
+            }
+          }
+        },
+        "nl" : {
+          "variations" : {
+            "plural" : {
+              "one" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "%lld conferentie"
+                }
+              },
+              "other" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "%lld conferenties"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "%lld talks" : {
+      "comment" : "App Intents: a number of talks.",
+      "localizations" : {
+        "de" : {
+          "variations" : {
+            "plural" : {
+              "one" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "%lld Vortrag"
+                }
+              },
+              "other" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "%lld Vorträge"
+                }
+              }
+            }
+          }
+        },
+        "en" : {
+          "variations" : {
+            "plural" : {
+              "one" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "%lld talk"
+                }
+              },
+              "other" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "%lld talks"
+                }
+              }
+            }
+          }
+        },
+        "nl" : {
+          "variations" : {
+            "plural" : {
+              "one" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "%lld talk"
+                }
+              },
+              "other" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "%lld talks"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "%lld views" : {
       "comment" : "A label displaying the number of views for a talk.",
       "localizations" : {
@@ -77,6 +219,23 @@
         }
       }
     },
+    "Conference" : {
+      "comment" : "App Intents: the name of a conference in Siri and Shortcuts, and a property of a talk.",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Konferenz"
+          }
+        },
+        "nl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Conferentie"
+          }
+        }
+      }
+    },
     "Conferences" : {
       "comment" : "Heading for the view and tab that displays a list of conferences.",
       "localizations" : {
@@ -129,6 +288,23 @@
         }
       }
     },
+    "Description" : {
+      "comment" : "App Intents: the description of a talk or conference.",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Beschreibung"
+          }
+        },
+        "nl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Beschrijving"
+          }
+        }
+      }
+    },
     "Done" : {
       "comment" : "A generic “done” bar button label, for example for use with sheets.",
       "localizations" : {
@@ -146,6 +322,23 @@
         }
       }
     },
+    "Duration" : {
+      "comment" : "App Intents: the duration of a talk.",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Dauer"
+          }
+        },
+        "nl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Duur"
+          }
+        }
+      }
+    },
     "Failed to load data from the media.ccc.de API" : {
       "comment" : "An error that is shown when the talks or other data could not be loaded from the streaming platform.",
       "localizations" : {
@@ -159,6 +352,40 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Kon geen data laden uit de media.ccc.de API"
+          }
+        }
+      }
+    },
+    "Language" : {
+      "comment" : "App Intents: the original language of a talk.",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Sprache"
+          }
+        },
+        "nl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Taal"
+          }
+        }
+      }
+    },
+    "Latest Release" : {
+      "comment" : "App Intents: when the latest talk of a conference was published.",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Zuletzt veröffentlicht"
+          }
+        },
+        "nl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Laatst gepubliceerd"
           }
         }
       }
@@ -265,6 +492,91 @@
         }
       }
     },
+    "Open ${section}" : {
+      "comment" : "App Intents: summary of the Open Section action in Shortcuts.",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "${section} öffnen"
+          }
+        },
+        "nl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Open ${section}"
+          }
+        }
+      }
+    },
+    "Open ${target}" : {
+      "comment" : "App Intents: summary of the Open Talk and Open Conference actions in Shortcuts.",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "${target} öffnen"
+          }
+        },
+        "nl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Open ${target}"
+          }
+        }
+      }
+    },
+    "Open Conference" : {
+      "comment" : "App Intents: title of the action that shows a conference.",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Konferenz öffnen"
+          }
+        },
+        "nl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Open conferentie"
+          }
+        }
+      }
+    },
+    "Open Section" : {
+      "comment" : "App Intents: title of the action that shows a section of the app.",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Bereich öffnen"
+          }
+        },
+        "nl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Open onderdeel"
+          }
+        }
+      }
+    },
+    "Open Talk" : {
+      "comment" : "App Intents: title of the action that shows a talk.",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Vortrag öffnen"
+          }
+        },
+        "nl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Open talk"
+          }
+        }
+      }
+    },
     "Play" : {
       "localizations" : {
         "de" : {
@@ -277,6 +589,108 @@
           "stringUnit" : {
             "state" : "machine_translated",
             "value" : "Afspelen"
+          }
+        }
+      }
+    },
+    "Play ${talk}" : {
+      "comment" : "App Intents: summary of the Play Talk action in Shortcuts.",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "${talk} abspielen"
+          }
+        },
+        "nl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Speel ${talk} af"
+          }
+        }
+      }
+    },
+    "Play Latest Talk" : {
+      "comment" : "App Intents: title of the action that plays the newest talk of a conference.",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Neuesten Vortrag abspielen"
+          }
+        },
+        "nl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Speel nieuwste talk af"
+          }
+        }
+      }
+    },
+    "Play Talk" : {
+      "comment" : "App Intents: title of the action that plays a talk.",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Vortrag abspielen"
+          }
+        },
+        "nl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Speel talk af"
+          }
+        }
+      }
+    },
+    "Play the latest talk from ${conference}" : {
+      "comment" : "App Intents: summary of the Play Latest Talk action in Shortcuts.",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Neuesten Vortrag von ${conference} abspielen"
+          }
+        },
+        "nl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Speel de nieuwste talk van ${conference} af"
+          }
+        }
+      }
+    },
+    "Plays a talk in HackerTube." : {
+      "comment" : "App Intents: description of the Play Talk action.",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Spielt einen Vortrag in HackerTube ab."
+          }
+        },
+        "nl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Speelt een talk af in HackerTube."
+          }
+        }
+      }
+    },
+    "Plays the most recently released talk of a conference." : {
+      "comment" : "App Intents: description of the Play Latest Talk action.",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Spielt den zuletzt veröffentlichten Vortrag einer Konferenz ab."
+          }
+        },
+        "nl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Speelt de laatst gepubliceerde talk van een conferentie af."
           }
         }
       }
@@ -294,6 +708,23 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Populair"
+          }
+        }
+      }
+    },
+    "Popular Talks" : {
+      "comment" : "App Intents: the section with popular talks.",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Beliebte Vorträge"
+          }
+        },
+        "nl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Populaire talks"
           }
         }
       }
@@ -333,6 +764,40 @@
         }
       }
     },
+    "Recent Talks" : {
+      "comment" : "App Intents: the section with recently published talks.",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Neue Vorträge"
+          }
+        },
+        "nl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Recente talks"
+          }
+        }
+      }
+    },
+    "Release Date" : {
+      "comment" : "App Intents: the date a talk recording was published.",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Veröffentlichungsdatum"
+          }
+        },
+        "nl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Publicatiedatum"
+          }
+        }
+      }
+    },
     "Search" : {
       "comment" : "Heading for the search view and tab.",
       "localizations" : {
@@ -367,6 +832,142 @@
         }
       }
     },
+    "Section" : {
+      "comment" : "App Intents: one of the top-level sections (tabs) of the app.",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Bereich"
+          }
+        },
+        "nl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Onderdeel"
+          }
+        }
+      }
+    },
+    "Shows a talk in HackerTube." : {
+      "comment" : "App Intents: description of the Open Talk action.",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Zeigt einen Vortrag in HackerTube."
+          }
+        },
+        "nl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Toont een talk in HackerTube."
+          }
+        }
+      }
+    },
+    "Shows recent talks, popular talks, conferences or search in HackerTube." : {
+      "comment" : "App Intents: description of the Open Section action.",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Zeigt neue Vorträge, beliebte Vorträge, Konferenzen oder die Suche in HackerTube."
+          }
+        },
+        "nl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Toont recente talks, populaire talks, conferenties of zoeken in HackerTube."
+          }
+        }
+      }
+    },
+    "Shows the talks of a conference in HackerTube." : {
+      "comment" : "App Intents: description of the Open Conference action.",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Zeigt die Vorträge einer Konferenz in HackerTube."
+          }
+        },
+        "nl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Toont de talks van een conferentie in HackerTube."
+          }
+        }
+      }
+    },
+    "Speakers" : {
+      "comment" : "App Intents: the people who give a talk.",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Vortragende"
+          }
+        },
+        "nl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Sprekers"
+          }
+        }
+      }
+    },
+    "Subtitle" : {
+      "comment" : "App Intents: the subtitle of a talk.",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Untertitel"
+          }
+        },
+        "nl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Ondertitel"
+          }
+        }
+      }
+    },
+    "Tags" : {
+      "comment" : "App Intents: the tags of a talk.",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Tags"
+          }
+        },
+        "nl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Tags"
+          }
+        }
+      }
+    },
+    "Talk" : {
+      "comment" : "App Intents: the name of a talk in Siri and Shortcuts.",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Vortrag"
+          }
+        },
+        "nl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Talk"
+          }
+        }
+      }
+    },
     "Talk not available" : {
       "localizations" : {
         "de" : {
@@ -379,6 +980,23 @@
           "stringUnit" : {
             "state" : "machine_translated",
             "value" : "Talk niet beschikbaar"
+          }
+        }
+      }
+    },
+    "Title" : {
+      "comment" : "App Intents: the title of a talk or conference.",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Titel"
+          }
+        },
+        "nl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Titel"
           }
         }
       }
@@ -396,6 +1014,74 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Bekijken"
+          }
+        }
+      }
+    },
+    "Web Page" : {
+      "comment" : "App Intents: the media.ccc.de page of a talk.",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Webseite"
+          }
+        },
+        "nl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Webpagina"
+          }
+        }
+      }
+    },
+    "Website" : {
+      "comment" : "App Intents: the website of a conference.",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Website"
+          }
+        },
+        "nl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Website"
+          }
+        }
+      }
+    },
+    "Which conference?" : {
+      "comment" : "Siri asks this when the user didn't say which conference.",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Welche Konferenz?"
+          }
+        },
+        "nl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Welke conferentie?"
+          }
+        }
+      }
+    },
+    "Which talk?" : {
+      "comment" : "Siri asks this when the user didn't say which talk to play.",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Welcher Vortrag?"
+          }
+        },
+        "nl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Welke talk?"
           }
         }
       }

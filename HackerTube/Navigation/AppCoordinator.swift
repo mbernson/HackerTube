@@ -72,7 +72,31 @@ final class AppCoordinator {
         #endif
     }
 
+    // MARK: Siri and Shortcuts
+
+    /// Shows a top-level section from its start, as if its tab was tapped twice.
+    func select(_ tab: AppTab) {
+        isPlayerPresented = false
+        selectedTab = tab
+        paths[tab] = []
+    }
+
+    /// Shows a conference on top of the current tab, whatever state the app is in.
+    func show(_ conference: Conference) {
+        isPlayerPresented = false
+        let destination = Destination.conference(conference)
+        if currentPath.last != destination {
+            push(destination)
+        }
+    }
+
     // MARK: Deep links
+
+    /// Plays a talk from where it was left, when it was continued from another device, Spotlight or Siri.
+    func continueWatching(_ payload: WatchActivityPayload) {
+        playback.resume(payload)
+        open(.talk(id: payload.talkID, action: .play))
+    }
 
     /// Shows the target of a deep link on top of the current tab, whatever state the app is in.
     func open(_ link: DeepLink) {
