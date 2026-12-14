@@ -26,6 +26,7 @@ final class PlaybackController {
         didSet {
             // Keep the display awake while playback is in progress, regardless of which view is on screen.
             UIApplication.shared.isIdleTimerDisabled = isPlaying
+            playbackDidChange()
         }
     }
 
@@ -52,6 +53,19 @@ final class PlaybackController {
     @ObservationIgnored
     private var timeControlObserver: NSKeyValueObservation?
 
+    @ObservationIgnored
+    private let watchActivity = WatchActivity()
+
+    /// Where to start the next talk that is loaded, when it was continued from another device.
+    @ObservationIgnored
+    private var pendingResume: WatchActivityPayload?
+
+    @ObservationIgnored
+    private var timeJumpObserver: (any NSObjectProtocol)?
+
+    @ObservationIgnored
+    private var periodicTimeObserver: Any?
+
     init() {
         playerViewControllerDelegate.playback = self
         timeControlObserver = player.observe(\.timeControlStatus, options: [.initial, .new]) {
@@ -61,20 +75,40 @@ final class PlaybackController {
                 self?.isPlaying = playing
             }
         }
+        // The shared player is the only one in the app, so every jump is a seek in it.
+        timeJumpObserver = NotificationCenter.default.addObserver(
+            forName: AVPlayerItem.timeJumpedNotification, object: nil, queue: .main
+        ) { [weak self] _ in
+            MainActor.assumeIsolated { self?.playbackDidChange() }
+        }
+        // Keeps the activity's position fresh during long stretches of uninterrupted playback, without saving
+        // it on every tick.
+        periodicTimeObserver = player.addPeriodicTimeObserver(
+            forInterval: CMTime(seconds: 30, preferredTimescale: 1), queue: .main
+        ) { [weak self] _ in
+            MainActor.assumeIsolated { self?.playbackDidChange() }
+        }
     }
 
     /// Loads a recording into the shared player, replacing the current item.
     ///
     /// Does nothing if the recording is already loaded, apart from starting playback when requested.
     func load(talk: Talk, recording: Recording, autoplay: Bool) async {
+        let resumePosition = takeResumePosition(for: talk)
         if recording != currentRecording {
             // A different talk replaces the one in Picture in Picture. Close the PiP window, so the new talk only
             // plays in the view that started it instead of in both places at once.
             stopPictureInPicture()
             await prepareForPlayback(recording: recording, talk: talk)
+            // Another talk may have been loaded meanwhile, and the position doesn't apply to that one.
+            if let resumePosition, currentRecording == recording {
+                await seek(to: resumePosition)
+            }
             if !autoplay {
                 await preroll()
             }
+        } else if let resumePosition {
+            await seek(to: resumePosition)
         }
         if autoplay {
             play()
@@ -107,6 +141,7 @@ final class PlaybackController {
         playerItem.externalMetadata = metadata
 
         player.replaceCurrentItem(with: playerItem)
+        watchActivity.begin(talk: talk)
         logger.info(
             "Preparing playback of recording: \(recording.recordingURL.absoluteString, privacy: .public)"
         )
@@ -143,6 +178,30 @@ final class PlaybackController {
 
     func play() {
         player.play()
+    }
+
+    private func seek(to position: TimeInterval) async {
+        guard await waitUntilReadyToPlay() else { return }
+        await player.seek(to: CMTime(seconds: position, preferredTimescale: 600))
+    }
+
+    // MARK: Watch activity
+
+    /// Makes the next load of the given talk start where it was left on another device.
+    func resume(_ payload: WatchActivityPayload) {
+        pendingResume = payload
+    }
+
+    private func takeResumePosition(for talk: Talk) -> TimeInterval? {
+        defer { pendingResume = nil }
+        guard let pendingResume, pendingResume.talkID == talk.id else { return nil }
+        return pendingResume.position
+    }
+
+    private func playbackDidChange() {
+        let position = player.currentTime().seconds
+        guard position.isFinite else { return }
+        watchActivity.playbackDidChange(position: position, rate: isPlaying ? Double(player.rate) : 0)
     }
 
     func pause() {
