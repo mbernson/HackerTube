@@ -17,7 +17,6 @@ let package = Package(
             dependencies: ["CNanoSVG"]
         ),
         .target(name: "CNanoSVG"),
-
         .testTarget(
             name: "NanoSVGTests",
             dependencies: ["NanoSVG"],
