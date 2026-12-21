@@ -61,6 +61,20 @@ import Testing
         #expect(playback.retryCount == 2)
     }
 
+    @Test(.timeLimit(.minutes(1))) func `Pausing while a talk is loading keeps it from starting`() async throws {
+        let loading = Task {
+            await playback.load(talk: .example, recording: unreachable, autoplay: true)
+        }
+        while playback.currentRecording == nil {
+            await Task.yield()
+        }
+        playback.pause()
+        await loading.value
+
+        #expect(playback.player.currentItem != nil)
+        #expect(playback.player.timeControlStatus == .paused)
+    }
+
     private func waitForFailure() async throws {
         while !playback.didFail {
             try await Task.sleep(for: .milliseconds(20))

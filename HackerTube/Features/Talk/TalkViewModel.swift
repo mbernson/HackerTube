@@ -38,15 +38,19 @@ class TalkViewModel {
         let sdRecording = recordings.first(where: { !$0.isHighQuality && $0.isVideo })
         let audioRecording = recordings.first(where: { $0.isAudio })
         preferredRecording = hdRecording ?? sdRecording ?? audioRecording
-
-        await loadCopyright(for: recordings)
     }
 
-    private func loadCopyright(for recordings: [Recording]) async {
+    /// Looks for copyright information in the recordings, once those are loaded.
+    ///
+    /// This opens the recordings one by one, which can take many seconds, so only call it when the information is shown.
+    func loadCopyright() async {
+        guard currentTalk != nil, copyright == .loading else { return }
         for recording in recordings where copyright == .loading {
             if let copyrightString = try? await mediaAnalyzer.copyrightMetadata(for: recording) {
                 copyright = .copyright(copyrightString)
             }
+            // Keep the loading state, so that it starts over when the information is shown again.
+            guard !Task.isCancelled else { return }
         }
         if copyright == .loading {
             copyright = .unknown

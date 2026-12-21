@@ -11,8 +11,8 @@ import MediaCCCApi
 /// The inline video player at the top of a talk's detail screen.
 ///
 /// Only the talk that is currently loaded in the shared player shows the video. Other talks show their
-/// thumbnail with a play button, so that opening a talk never takes over playback by itself. The play button also
-/// returns when playback failed, to try again.
+/// thumbnail with a play button, for example while a talk that starts by itself is still loading. The play button
+/// also returns when playback failed, to try again.
 struct TalkVideoPlayerView: View {
     let talk: Talk
     let preferredRecording: Recording?

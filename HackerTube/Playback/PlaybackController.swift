@@ -69,6 +69,10 @@ final class PlaybackController {
     @ObservationIgnored
     private var wantsToPlay = false
 
+    /// Whether the recording that is being loaded should start playing when it is ready. Pausing cancels that.
+    @ObservationIgnored
+    private var startsWhenLoaded = false
+
     /// Where playback should start, for as long as the current recording hasn't played.
     @ObservationIgnored
     private var startPosition: TimeInterval?
@@ -116,6 +120,7 @@ final class PlaybackController {
             already loaded: \(recording == self.currentRecording), reload after failure: \(isReload), \
             resume position: \(resumePosition ?? 0)
             """)
+        startsWhenLoaded = autoplay
         if recording != currentRecording || isReload {
             // A different talk replaces the one in Picture in Picture. Close the PiP window, so the new talk only
             // plays in the view that started it instead of in both places at once.
@@ -130,6 +135,18 @@ final class PlaybackController {
             }
         }
         if autoplay {
+            // The user may have left the player while the recording was being prepared.
+            guard startsWhenLoaded else {
+                logger.notice("Not starting \(recording.filename, privacy: .public), it was paused while loading")
+                return
+            }
+
+            if currentRecording != recording {
+                logger.warning(
+                    "Starting playback for \(recording.filename, privacy: .public), but another recording was loaded meanwhile"
+                )
+            }
+
             play()
         }
     }
@@ -285,6 +302,7 @@ final class PlaybackController {
 
     func pause() {
         wantsToPlay = false
+        startsWhenLoaded = false
         player.pause()
     }
 

@@ -60,6 +60,9 @@ private struct CopyrightView: View {
             }
         }
         .font(.caption)
+        .task(id: viewModel.currentTalk?.id) {
+            await viewModel.loadCopyright()
+        }
     }
 }
 
