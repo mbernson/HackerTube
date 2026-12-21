@@ -7,6 +7,9 @@
 
 import MediaCCCApi
 import SwiftUI
+import os.log
+
+private let logger = Logger(subsystem: Bundle.main.bundleIdentifier!, category: "TalkView")
 
 struct TalkView: View {
     let talk: Talk
@@ -28,12 +31,21 @@ struct TalkView: View {
         .task(id: talk) {
             guard talk != viewModel.currentTalk else { return }
             do {
+                let start = ContinuousClock.now
                 try await viewModel.loadRecordings(for: talk)
+                logger.notice(
+                    """
+                    Loaded talk \(talk.id, privacy: .public) in \(start.duration(to: .now), privacy: .public), \
+                    autoplay: \(autoplay), has recording: \(viewModel.preferredRecording != nil), \
+                    cancelled: \(Task.isCancelled)
+                    """)
                 if autoplay, let recording = viewModel.preferredRecording {
                     coordinator.play(talk: talk, recording: recording)
                 }
             } catch is CancellationError {
+                logger.notice("Loading talk \(talk.id, privacy: .public) was cancelled, autoplay: \(autoplay)")
             } catch {
+                logger.error("Failed to load talk \(talk.id, privacy: .public): \(error, privacy: .public)")
                 self.error = error
             }
         }

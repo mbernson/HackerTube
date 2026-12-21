@@ -7,6 +7,9 @@
 
 import MediaCCCApi
 import SwiftUI
+import os.log
+
+private let logger = Logger(subsystem: Bundle.main.bundleIdentifier!, category: "TalkPlayerView")
 
 /// Shows the app-wide shared player. What it plays is controlled by the ``PlaybackController``.
 struct TalkPlayerView: View {
@@ -22,6 +25,12 @@ struct TalkPlayerView: View {
                 // Keep playing when the video continues in Picture in Picture, or when the shared player has
                 // already moved on to another talk (that is why this view is being removed).
                 let showsCurrentTalk = talk == nil || playback.currentTalk?.id == talk?.id
+                logger.notice(
+                    """
+                    Player view disappeared, talk: \(talk?.id ?? "any", privacy: .public), \
+                    shows current talk: \(showsCurrentTalk), \
+                    picture in picture: \(playback.isPictureInPictureActive)
+                    """)
                 if showsCurrentTalk && !playback.isPictureInPictureActive {
                     playback.pause()
                 }

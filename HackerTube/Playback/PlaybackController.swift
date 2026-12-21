@@ -51,6 +51,9 @@ final class PlaybackController {
     private let logger = Logger(subsystem: Bundle.main.bundleIdentifier!, category: "PlaybackController")
 
     @ObservationIgnored
+    private let diagnostics: PlaybackDiagnostics
+
+    @ObservationIgnored
     private var timeControlObserver: NSKeyValueObservation?
 
     @ObservationIgnored
@@ -67,6 +70,7 @@ final class PlaybackController {
     private var periodicTimeObserver: Any?
 
     init() {
+        diagnostics = PlaybackDiagnostics(player: player)
         playerViewControllerDelegate.playback = self
         timeControlObserver = player.observe(\.timeControlStatus, options: [.initial, .new]) {
             [weak self] player, _ in
@@ -95,6 +99,13 @@ final class PlaybackController {
     /// Does nothing if the recording is already loaded, apart from starting playback when requested.
     func load(talk: Talk, recording: Recording, autoplay: Bool) async {
         let resumePosition = takeResumePosition(for: talk)
+        logger.notice(
+            """
+            Load talk \(talk.id, privacy: .public), recording: \(recording.filename, privacy: .public), \
+            mime type: \(recording.mimeType, privacy: .public), autoplay: \(autoplay), \
+            already loaded: \(recording == self.currentRecording), \
+            resume position: \(resumePosition ?? 0)
+            """)
         if recording != currentRecording {
             // A different talk replaces the one in Picture in Picture. Close the PiP window, so the new talk only
             // plays in the view that started it instead of in both places at once.
@@ -111,6 +122,11 @@ final class PlaybackController {
             await seek(to: resumePosition)
         }
         if autoplay {
+            if currentRecording != recording {
+                logger.warning(
+                    "Starting playback for \(recording.filename, privacy: .public), but another recording was loaded meanwhile"
+                )
+            }
             play()
         }
     }
@@ -119,6 +135,8 @@ final class PlaybackController {
         // Claim the slot before suspending, so a concurrent load for the same recording is skipped.
         currentTalk = talk
         currentRecording = recording
+        diagnostics.playbackRequestEnded()
+        let start = ContinuousClock.now
 
         player.defaultRate = UserDefaults.standard.float(forKey: UserDefaultsKey.playbackRate.rawValue)
 
@@ -135,16 +153,23 @@ final class PlaybackController {
         }
 
         // Another talk may have been loaded while the artwork was being fetched.
-        guard currentRecording == recording else { return }
+        guard currentRecording == recording else {
+            logger.notice(
+                "Abandoned loading \(recording.filename, privacy: .public), another recording was loaded meanwhile")
+            return
+        }
 
         let playerItem = AVPlayerItem(url: recording.recordingURL)
         playerItem.externalMetadata = metadata
+        diagnostics.observe(playerItem, recording: recording)
 
         player.replaceCurrentItem(with: playerItem)
         watchActivity.begin(talk: talk)
-        logger.info(
-            "Preparing playback of recording: \(recording.recordingURL.absoluteString, privacy: .public)"
-        )
+        logger.notice(
+            """
+            Preparing playback of recording: \(recording.recordingURL.absoluteString, privacy: .public), \
+            metadata and artwork took \(start.duration(to: .now), privacy: .public)
+            """)
     }
 
     func preroll() async {
@@ -177,12 +202,17 @@ final class PlaybackController {
     }
 
     func play() {
+        diagnostics.playbackRequested()
         player.play()
     }
 
     private func seek(to position: TimeInterval) async {
-        guard await waitUntilReadyToPlay() else { return }
-        await player.seek(to: CMTime(seconds: position, preferredTimescale: 600))
+        guard await waitUntilReadyToPlay() else {
+            logger.warning("Player failed to become ready for seek to \(position)")
+            return
+        }
+        let finished = await player.seek(to: CMTime(seconds: position, preferredTimescale: 600))
+        logger.notice("Seek to \(position) finished: \(finished)")
     }
 
     // MARK: Watch activity
@@ -205,6 +235,8 @@ final class PlaybackController {
     }
 
     func pause() {
+        logger.notice("Pause requested by the app")
+        diagnostics.playbackRequestEnded()
         player.pause()
     }
 
