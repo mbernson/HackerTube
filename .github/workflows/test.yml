@@ -7,7 +7,7 @@ on:
     branches: [ "main" ]
 
 env:
-  XCODE_VERSION: '27'
+  XCODE_VERSION: '27.3'
   XCODE_PROJECT: "HackerTube.xcodeproj"
   SCHEME: "HackerTube"
   TEST_PLAN: UnitTests
