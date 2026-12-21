@@ -31,6 +31,9 @@ final class PlaybackController {
 
     private(set) var isPictureInPictureActive = false
 
+    /// Whether the current recording could not be played, even after retrying. Loading it again starts over.
+    private(set) var didFail = false
+
     /// The delegate shared by every `AVPlayerViewController` that shows ``player``.
     @ObservationIgnored
     let playerViewControllerDelegate = PlayerViewControllerDelegate()
@@ -52,14 +55,50 @@ final class PlaybackController {
     @ObservationIgnored
     private var timeControlObserver: NSKeyValueObservation?
 
-    init() {
+    @ObservationIgnored
+    private let retryPolicy: PlaybackRetryPolicy
+
+    @ObservationIgnored
+    private var retryTask: Task<Void, Never>?
+
+    /// The number of times the current recording was retried since it last played.
+    @ObservationIgnored
+    private(set) var retryCount = 0
+
+    /// Whether playback should start once the current recording can be played.
+    @ObservationIgnored
+    private var wantsToPlay = false
+
+    /// Where playback should start, for as long as the current recording hasn't played.
+    @ObservationIgnored
+    private var startPosition: TimeInterval?
+
+    /// Observes the item in the player. It is `nil` while a new recording is being prepared.
+    @ObservationIgnored
+    private var itemStatusObserver: NSKeyValueObservation?
+
+    @ObservationIgnored
+    private var rateObserver: (any NSObjectProtocol)?
+
+    init(retryPolicy: PlaybackRetryPolicy = PlaybackRetryPolicy()) {
+        self.retryPolicy = retryPolicy
         playerViewControllerDelegate.playback = self
         timeControlObserver = player.observe(\.timeControlStatus, options: [.initial, .new]) {
             [weak self] player, change in
             let playing = player.timeControlStatus == .playing
             Task { @MainActor [weak self] in
                 self?.isPlaying = playing
+                if playing {
+                    self?.playbackDidStart()
+                }
             }
+        }
+        let rateChangeReasonKey = AVPlayer.rateDidChangeReasonKey
+        rateObserver = NotificationCenter.default.addObserver(
+            forName: AVPlayer.rateDidChangeNotification, object: player, queue: .main
+        ) { [weak self] notification in
+            let reason = notification.userInfo?[rateChangeReasonKey] as? AVPlayer.RateDidChangeReason
+            MainActor.assumeIsolated { self?.rateDidChange(reason: reason) }
         }
     }
 
@@ -67,11 +106,25 @@ final class PlaybackController {
     ///
     /// Does nothing if the recording is already loaded, apart from starting playback when requested.
     func load(talk: Talk, recording: Recording, autoplay: Bool) async {
-        if recording != currentRecording {
+        let isReload = recording == currentRecording && didFail
+        // A recording that failed halfway continues from there when it is loaded again.
+        let resumePosition = isReload ? startPosition : nil
+        logger.notice(
+            """
+            Load talk \(talk.id, privacy: .public), recording: \(recording.filename, privacy: .public), \
+            mime type: \(recording.mimeType, privacy: .public), autoplay: \(autoplay), \
+            already loaded: \(recording == self.currentRecording), reload after failure: \(isReload), \
+            resume position: \(resumePosition ?? 0)
+            """)
+        if recording != currentRecording || isReload {
             // A different talk replaces the one in Picture in Picture. Close the PiP window, so the new talk only
             // plays in the view that started it instead of in both places at once.
             stopPictureInPicture()
-            await prepareForPlayback(recording: recording, talk: talk)
+            await prepareForPlayback(recording: recording, talk: talk, startPosition: resumePosition)
+            // Another talk may have been loaded meanwhile, and the position doesn't apply to that one.
+            if let resumePosition, currentRecording == recording {
+                await seek(to: resumePosition)
+            }
             if !autoplay {
                 await preroll()
             }
@@ -81,10 +134,18 @@ final class PlaybackController {
         }
     }
 
-    func prepareForPlayback(recording: Recording, talk: Talk) async {
+    func prepareForPlayback(recording: Recording, talk: Talk, startPosition: TimeInterval? = nil) async {
         // Claim the slot before suspending, so a concurrent load for the same recording is skipped.
         currentTalk = talk
         currentRecording = recording
+        retryTask?.cancel()
+        retryTask = nil
+        retryCount = 0
+        didFail = false
+        wantsToPlay = false
+        self.startPosition = startPosition
+        itemStatusObserver?.invalidate()
+        itemStatusObserver = nil
 
         player.defaultRate = UserDefaults.standard.float(forKey: UserDefaultsKey.playbackRate.rawValue)
 
@@ -103,16 +164,84 @@ final class PlaybackController {
         // Another talk may have been loaded while the artwork was being fetched.
         guard currentRecording == recording else { return }
 
+        replaceCurrentItem(with: recording, metadata: metadata)
+        logger.info(
+            "Preparing playback of recording: \(recording.recordingURL.absoluteString, privacy: .public)"
+        )
+    }
+
+    private func replaceCurrentItem(with recording: Recording, metadata: [AVMetadataItem]) {
         let asset = AVURLAsset(url: recording.recordingURL, options: [
             AVURLAssetOverrideMIMETypeKey : recording.mimeType,
         ])
         let playerItem = AVPlayerItem(asset: asset, automaticallyLoadedAssetKeys: [.commonMetadata])
         playerItem.externalMetadata = metadata
-
+        itemStatusObserver = playerItem.observe(\.status, options: [.new]) { [weak self] item, _ in
+            guard item.status == .failed else { return }
+            Task { @MainActor [weak self] in
+                self?.itemDidFail(item)
+            }
+        }
         player.replaceCurrentItem(with: playerItem)
-        logger.info(
-            "Preparing playback of recording: \(recording.recordingURL.absoluteString, privacy: .public)"
-        )
+    }
+
+    // MARK: Retrying
+
+    private func itemDidFail(_ item: AVPlayerItem) {
+        // Ignore an item that has been replaced, or is about to be.
+        guard item === player.currentItem, itemStatusObserver != nil, let currentRecording else { return }
+
+        let position = item.currentTime().seconds
+        if position.isFinite, position > 0 {
+            startPosition = position
+        }
+
+        guard let delay = retryPolicy.delay(afterFailure: item.error, previousRetries: retryCount) else {
+            logger.error(
+                "Giving up on \(currentRecording.filename, privacy: .public) after \(self.retryCount) retries")
+            didFail = true
+            return
+        }
+
+        retryCount += 1
+        logger.notice(
+            """
+            Retry \(self.retryCount) of \(currentRecording.filename, privacy: .public) \
+            in \(delay, privacy: .public), position: \(self.startPosition ?? 0)
+            """)
+        let metadata = item.externalMetadata
+        retryTask = Task { [weak self] in
+            try? await Task.sleep(for: delay)
+            guard !Task.isCancelled else { return }
+            self?.retry(currentRecording, metadata: metadata)
+        }
+    }
+
+    private func retry(_ recording: Recording, metadata: [AVMetadataItem]) {
+        // Replacing the item resets the player, so remember whether it has to play.
+        let wantsToPlay = wantsToPlay
+        replaceCurrentItem(with: recording, metadata: metadata)
+        if let startPosition {
+            player.seek(to: CMTime(seconds: startPosition, preferredTimescale: 600))
+        }
+        if wantsToPlay {
+            play()
+        }
+    }
+
+    private func playbackDidStart() {
+        wantsToPlay = true
+        retryCount = 0
+        startPosition = nil
+    }
+
+    private func rateDidChange(reason: AVPlayer.RateDidChangeReason?) {
+        // The user can pause in the player's own controls. A failure also stops the player, but must not count as
+        // a pause, or playback would not continue after a retry.
+        let isPause = reason == .setRateCalled || reason == .audioSessionInterrupted || reason == .appBackgrounded
+        if isPause, player.timeControlStatus == .paused, player.currentItem?.status != .failed {
+            wantsToPlay = false
+        }
     }
 
     func preroll() async {
@@ -145,10 +274,17 @@ final class PlaybackController {
     }
 
     func play() {
+        wantsToPlay = true
         player.play()
     }
 
+    private func seek(to position: TimeInterval) async {
+        guard await waitUntilReadyToPlay() else { return }
+        await player.seek(to: CMTime(seconds: position, preferredTimescale: 600))
+    }
+
     func pause() {
+        wantsToPlay = false
         player.pause()
     }
 
