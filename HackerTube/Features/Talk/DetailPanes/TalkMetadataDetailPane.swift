@@ -33,7 +33,7 @@ struct TalkMetadataDetailPane: View {
             // Copyright
             CopyrightView(talk: talk, viewModel: viewModel)
         }
-        .frame(maxWidth: .infinity, alignment: .leading)
+        .readableContentWidth()
     }
 }
 

@@ -55,7 +55,7 @@ final class PlaybackController {
     init() {
         playerViewControllerDelegate.playback = self
         timeControlObserver = player.observe(\.timeControlStatus, options: [.initial, .new]) {
-            [weak self] player, _ in
+            [weak self] player, change in
             let playing = player.timeControlStatus == .playing
             Task { @MainActor [weak self] in
                 self?.isPlaying = playing
@@ -103,7 +103,10 @@ final class PlaybackController {
         // Another talk may have been loaded while the artwork was being fetched.
         guard currentRecording == recording else { return }
 
-        let playerItem = AVPlayerItem(url: recording.recordingURL)
+        let asset = AVURLAsset(url: recording.recordingURL, options: [
+            AVURLAssetOverrideMIMETypeKey : recording.mimeType,
+        ])
+        let playerItem = AVPlayerItem(asset: asset, automaticallyLoadedAssetKeys: [.commonMetadata])
         playerItem.externalMetadata = metadata
 
         player.replaceCurrentItem(with: playerItem)
@@ -131,7 +134,7 @@ final class PlaybackController {
         defer { observation?.invalidate() }
 
         return await withCheckedContinuation { continuation in
-            observation = player.observe(\.status, options: [.initial, .new]) { player, _ in
+            observation = player.observe(\.status, options: [.initial, .new]) { player, change in
                 if player.status == .readyToPlay {
                     continuation.resume(returning: true)
                 } else if player.status == .failed {

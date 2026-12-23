@@ -9,6 +9,7 @@ import MediaCCCApi
 import SwiftUI
 
 /// Renders the thumbnail of a conference.
+///
 /// Some conferences have an SVG image as their thumbnail. This is not supported by Apple's `AsyncImage` so a custom
 /// `SVGImageView` is used. It downloads the SVG, renders it to a bitmap and displays it.
 struct ConferenceThumbnail: View {

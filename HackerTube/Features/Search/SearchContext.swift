@@ -8,8 +8,10 @@
 import Combine
 import Foundation
 
-final class SearchContext: ObservableObject {
+@Observable
+final class SearchContext {
     private var searchQuerySubject = PassthroughSubject<String, Never>()
+
     var searchQueryPublisher: AnyPublisher<String, Never> {
         searchQuerySubject
             .debounce(for: .seconds(1.0), scheduler: DispatchQueue.main)

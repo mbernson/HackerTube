@@ -16,7 +16,10 @@ extension SearchSuggestion {
     static let defaultSuggestions: [SearchSuggestion] = {
         guard let url = Bundle.main.url(forResource: "SearchSuggestions", withExtension: "json5"),
               let data = try? Data(contentsOf: url)
-        else { return [] }
+        else {
+            assertionFailure("Failed to load suggested search terms, is the file missing?")
+            return []
+        }
         let decoder = JSONDecoder()
         decoder.allowsJSON5 = true
         guard let titles = try? decoder.decode([String].self, from: data) else { return [] }

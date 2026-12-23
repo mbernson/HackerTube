@@ -47,5 +47,7 @@ private struct ErrorAlert<E: Error>: ViewModifier {
     Text(verbatim: "Preview text")
         .alert(
             "Preview error title",
-            error: .constant(HackerTubeError(message: "Failed to load all the things")))
+            error: .constant(NSError(domain: "example", code: 1, userInfo: [
+                NSLocalizedDescriptionKey : "Example error"
+            ])))
 }

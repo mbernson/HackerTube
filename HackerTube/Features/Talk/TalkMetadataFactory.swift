@@ -9,6 +9,8 @@ import AVKit
 import MediaCCCApi
 import Foundation
 
+/// Converts objects from the `media.ccc.de` API to AVPlayer metadata objects.
+/// This information is then displayed/used by the video player in various ways.
 struct TalkMetadataFactory {
     func createMetadataItems(for recording: Recording, talk: Talk) -> [AVMetadataItem] {
         var mapping: [AVMetadataIdentifier: AVMetadataValue] = [
@@ -42,7 +44,7 @@ struct TalkMetadataFactory {
 
     typealias AVMetadataValue = NSCopying & NSObjectProtocol
 
-    func createMetadataItem(
+    private func createMetadataItem(
         for identifier: AVMetadataIdentifier, value: AVMetadataValue, language: String?
     ) -> AVMetadataItem {
         let item = AVMutableMetadataItem()

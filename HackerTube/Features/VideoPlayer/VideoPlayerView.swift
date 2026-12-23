@@ -8,6 +8,9 @@
 import AVKit
 import SwiftUI
 
+/// Main video player component.
+/// We wrap ``AVPlayerViewController`` because it exposes many more APIs than the ``VideoPlayer`` SwiftUI component,
+/// for example to support Picture-in-Picture.
 struct VideoPlayerView: UIViewControllerRepresentable {
     let playback: PlaybackController
 
@@ -47,27 +50,28 @@ struct VideoPlayerView: UIViewControllerRepresentable {
         }
     }
 
-    func makeCoordinator() -> VideoPlayerCoordinator {
-        VideoPlayerCoordinator(playback: playback)
-    }
-}
-
-@MainActor
-class VideoPlayerCoordinator: NSObject {
-    let playback: PlaybackController
-
-    private var selectedSpeedObserver: NSKeyValueObservation?
-
-    init(playback: PlaybackController) {
-        self.playback = playback
+    func makeCoordinator() -> Coordinator {
+        Coordinator(playback: playback)
     }
 
-    func observeSelectedSpeed(of playerViewController: AVPlayerViewController) {
-        selectedSpeedObserver = playerViewController.observe(\.selectedSpeed, options: [.new]) {
-            _, change in
-            if let selectedSpeed = change.newValue.flatMap({ $0 }) {
-                UserDefaults.standard.set(selectedSpeed.rate, forKey: UserDefaultsKey.playbackRate.rawValue)
+    @MainActor
+    class Coordinator: NSObject {
+        let playback: PlaybackController
+
+        private var selectedSpeedObserver: NSKeyValueObservation?
+
+        init(playback: PlaybackController) {
+            self.playback = playback
+        }
+
+        func observeSelectedSpeed(of playerViewController: AVPlayerViewController) {
+            selectedSpeedObserver = playerViewController.observe(\.selectedSpeed, options: [.new]) {
+                playerViewController, change in
+                if let selectedSpeed = change.newValue.flatMap({ $0 }) {
+                    UserDefaults.standard.set(selectedSpeed.rate, forKey: UserDefaultsKey.playbackRate.rawValue)
+                }
             }
         }
     }
+
 }

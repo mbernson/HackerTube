@@ -6,7 +6,7 @@
 //
 
 import MediaCCCApi
-@preconcurrency import TVServices
+import TVServices
 
 class ContentProvider: TVTopShelfContentProvider {
     let factory = TopShelfContentFactory()

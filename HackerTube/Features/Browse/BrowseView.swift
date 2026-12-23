@@ -8,27 +8,29 @@
 import MediaCCCApi
 import SwiftUI
 
-enum EventsQuery: Equatable {
-    case recent
-    case popular
+struct BrowseView: View {
+    enum TalksQuery: Equatable {
+        case recent
+        case popular
 
-    var localizedTitle: String {
-        switch self {
-        case .recent:
-            return String(localized: "Recent")
-        case .popular:
-            return String(localized: "Popular")
+        var localizedTitle: String {
+            switch self {
+            case .recent:
+                return String(localized: "Recent")
+            case .popular:
+                return String(localized: "Popular")
+            }
         }
     }
-}
 
-struct BrowseView: View {
-    let query: EventsQuery
+    let query: TalksQuery
+
     @Binding var path: [Destination]
     @State var year: Int = Calendar.current.component(.year, from: .now)
     @State var talks: [Talk] = []
     @State var isLoading = true
     @State var error: Error?
+
     @Environment(ApiService.self) var api
 
     var body: some View {

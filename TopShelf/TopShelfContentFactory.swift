@@ -9,6 +9,7 @@ import MediaCCCApi
 import Foundation
 import TVServices
 
+/// Converts objects from the`media.ccc.de` API to tvOS Top Shelf objects.
 struct TopShelfContentFactory {
     func makeTopShelfSections(recentTalks: [Talk], popularTalks: [Talk])
         -> [TVTopShelfItemCollection<TVTopShelfSectionedItem>]

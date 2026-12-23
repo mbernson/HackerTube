@@ -16,8 +16,7 @@
     {
       "kind": "local",
       "path": "MediaCCCApi",
-    },
-    {
+    }, {
       "kind": "local",
       "path": "NanoSVG",
     },

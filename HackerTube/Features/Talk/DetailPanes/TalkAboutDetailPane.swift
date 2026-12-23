@@ -40,6 +40,7 @@ struct TalkAboutDetailPane: View {
                     .frame(maxWidth: .infinity, alignment: .center)
             }
         }
+        .readableContentWidth()
     }
 }
 
