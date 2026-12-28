@@ -14,6 +14,9 @@ public final class MediaCCCApiClient: Sendable {
     private let decoder = JSONDecoder()
     private let logger = Logger(subsystem: "de.ccc.media.MediaCCCApi", category: "MediaCCCApiClient")
 
+    /// Instance of ``MediaCCCApiClient`` that uses the shared ``URLSession``.
+    public static let shared = MediaCCCApiClient()
+
     public init(urlSession: URLSession = .shared) {
         session = urlSession
         decoder.dateDecodingStrategy = .formatted(CustomISO8601DateFormatter())

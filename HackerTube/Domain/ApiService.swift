@@ -12,8 +12,8 @@ import Foundation
 class ApiService {
     private let client: MediaCCCApiClient
 
-    init() {
-        client = .init(urlSession: .mediaCCCApi)
+    init(client: MediaCCCApiClient = .shared) {
+        self.client = client
     }
 
     // MARK: Conferences

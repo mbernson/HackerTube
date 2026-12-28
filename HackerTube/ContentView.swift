@@ -41,6 +41,11 @@ struct ContentView: View {
                 coordinator.open(link)
             }
         }
+        .onContinueUserActivity(WatchActivityPayload.activityType) { activity in
+            if let payload = WatchActivityPayload(activity: activity) {
+                coordinator.continueWatching(payload)
+            }
+        }
     }
 }
 
