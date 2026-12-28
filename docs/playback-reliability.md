@@ -1,0 +1,88 @@
+# Playback reliability
+
+Videos sometimes failed to play: the player showed a play icon with a strike through it, while the same talk played fine a moment later. HackerTube now requests a failed video again, which usually solves the problem without the user noticing more than a short delay.
+
+## The problem
+
+Recordings are served from `cdn.media.ccc.de`, which redirects every request to one of its mirrors. Sometimes a mirror is unreachable, but the CDN still redirects to it. When I did some testing on 21 December 2026, `berlin-ak.media.ccc.de` and `duesseldorf.media.ccc.de` both refused connections:
+
+```
+cdn.media.ccc.de ──302──> berlin-ak.media.ccc.de    connection refused (NSURLErrorDomain -1004)
+cdn.media.ccc.de ──302──> ffmuc.media.ccc.de        OK
+```
+
+`AVPlayer` doesn't go back to the CDN for another mirror. The `AVPlayerItem` gets the status `failed`, which is final: an item can't be used again after that.
+
+## Why it works this way
+
+A new request to the CDN can be redirected to a different mirror. So the simplest solution is to do what the user would do: try again, with a new player item for the original URL.
+
+The alternatives have drawbacks:
+
+- **Choosing a mirror ourselves** requires a list of mirrors, and knowing which ones have the file. The CDN already keeps track of that, and the list would become outdated.
+- **Checking the mirror before playback** adds a request to every video, also when nothing is wrong. The player makes its own request afterwards, which can be redirected to another mirror.
+- **Loading the video data ourselves**, with an `AVAssetResourceLoaderDelegate`, gives full control over each request. It also means taking over the streaming from AVFoundation, which is a lot of code for this problem.
+- **Only showing a retry button** leaves it to the user to solve a problem that the app can solve itself. We do show one as a last resort.
+
+The drawback of our approach is that a retry can end up at the same mirror, or at another broken one. That is why there is more than one retry.
+
+## How it works
+
+1. `PlaybackController` observes the status of the current player item.
+2. When it fails, `PlaybackRetryPolicy` decides from the error and the number of previous retries whether to try again, and after how long.
+3. After the delay, the controller replaces the item with a new one for the same URL. The metadata and artwork are reused.
+4. The new item seeks to where playback failed, and plays if the video was supposed to be playing.
+5. As soon as the video plays, the number of retries is reset.
+
+There are four retries, after 0.25, 1, 2 and 4 seconds. The first one is quick, because a refused connection fails immediately and another mirror probably works. The later ones allow for a problem that takes longer to pass.
+
+### Which errors are retried
+
+Only errors that can be caused by a single mirror are retried:
+
+| Error | Retried |
+| --- | --- |
+| Connection refused, lost or timed out | Yes |
+| Host not found | Yes |
+| Invalid certificate or failed TLS connection | Yes |
+| Invalid response or missing file | Yes |
+| No internet connection | No |
+| Unsupported format, and everything else | No |
+
+`AVFoundation` often wraps the network error in another error, so the underlying errors are checked as well.
+
+### Keeping the user's intention
+
+Replacing the item stops the player, and so does a failure. The state of the player therefore doesn't tell whether the user wants to watch, so the controller keeps track of that itself in `wantsToPlay`. It is cleared when the app or the user pauses, but not when playback stops because of a failure. A video that was paused stays paused after a retry.
+
+Loading another talk cancels a pending retry.
+
+### When all retries fail
+
+`didFail` is set, and loading the same recording again starts over from the position where it failed. Without this, `load` would skip the recording because it is already loaded.
+
+- **iOS:** the thumbnail with the play button returns in place of the player.
+- **tvOS and visionOS:** the full-screen player keeps showing the error. The user can go back and choose Watch again.
+
+## Results
+
+I started the same talk six times in the iOS simulator on 21 December 2026. Two of the attempts were redirected to a broken mirror, and both were playing after one retry, within 1.5 seconds of the failure. In a later attempt, two mirrors failed in a row, and the second retry succeeded.
+
+## Limitations
+
+- Only a player item that fails is retried. If a video stalls without failing, it is left to `AVPlayer`.
+- A mirror that fails halfway through a video has not been tested, including continuing from that position.
+- A mirror that is slow, but does respond, is not replaced by a faster one.
+- A mirror that times out delays the first retry until the system gives up on the connection.
+- A retry creates a plain player item from the recording's URL. The `feature/subtitles` branch plays videos with subtitles through a `SubtitledAsset`, which keeps using the mirror that served the header. When both branches are merged, `replaceCurrentItem(with:metadata:)` has to create a new `SubtitledAsset` for each retry. Otherwise the subtitles disappear after a retry. Reusing the old one would request the video from the same broken mirror.
+
+## Code
+
+| File | Purpose |
+| --- | --- |
+| [`PlaybackRetryPolicy.swift`](../HackerTube/Playback/PlaybackRetryPolicy.swift) | Decides whether and when to retry |
+| [`PlaybackController.swift`](../HackerTube/Playback/PlaybackController.swift) | Detects failures and replaces the player item |
+| [`TalkVideoPlayerView.swift`](../HackerTube/Features/Talk/TalkVideoPlayerView.swift) | Shows the play button again after the last retry on iOS |
+| [`PlaybackRetryTests.swift`](../HackerTubeTests/PlaybackRetryTests.swift) | Tests for the policy, giving up and loading again |
+
+Retries are logged by `PlaybackController`. Filter the console on "Retry" or "Giving up" to see them.
