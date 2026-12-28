@@ -78,6 +78,12 @@
       "children": [
         { "path": "<SDK>/System/Library/Frameworks/TVServices.framework", "target-membership": [ "TopShelf/frameworks" ] },
       ],
+    }, {
+      "kind": "group",
+      "path": "docs",
+      "children": [
+        { "path": "subtitles.md" },
+      ],
     },
   ],
   "targets": [

@@ -245,7 +245,7 @@ public final class MediaCCCApiClient: Sendable {
             // Remove formats Apple doesn't support
             .filter { !$0.mimeType.contains("opus") }
             .filter { !$0.mimeType.contains("webm") }
-            .filter { !$0.mimeType.starts(with: "application") }
+            .filter { !$0.mimeType.starts(with: "application") || $0.isSubtitle }
             // Put the HD versions first
             .sorted(by: { lhs, rhs in
                 lhs.isHighQuality && !rhs.isHighQuality
