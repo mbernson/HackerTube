@@ -6,6 +6,7 @@
 //
 
 import AVKit
+import Combine
 import SwiftUI
 
 /// Main video player component.
@@ -40,6 +41,8 @@ struct VideoPlayerView: UIViewControllerRepresentable {
 
         // Persist the user's chosen playback speed as they change it.
         context.coordinator.observeSelectedSpeed(of: playerViewController)
+        // Apply changes to the playback speed that are made in the app's settings.
+        context.coordinator.observePlaybackRateSetting()
 
         return playerViewController
     }
@@ -68,9 +71,23 @@ struct VideoPlayerView: UIViewControllerRepresentable {
         let playback: PlaybackController
 
         private var selectedSpeedObserver: NSKeyValueObservation?
+        private var playbackRateCancellable: AnyCancellable?
 
         init(playback: PlaybackController) {
             self.playback = playback
+        }
+
+        func observePlaybackRateSetting() {
+            playbackRateCancellable = UserDefaults.standard.publisher(for: \.playbackRate)
+                .receive(on: DispatchQueue.main)
+                .sink { [playback] playbackRate in
+                    let player = playback.player
+                    player.defaultRate = playbackRate
+                    // Setting the rate of a paused player would start playback.
+                    if player.rate != 0, player.rate != playbackRate {
+                        player.rate = playbackRate
+                    }
+                }
         }
 
         func observeSelectedSpeed(of playerViewController: AVPlayerViewController) {

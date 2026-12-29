@@ -21,6 +21,9 @@ final class AppCoordinator {
     /// Whether the full-screen player is presented. Only used on tvOS and visionOS; other platforms play inline.
     var isPlayerPresented = false
 
+    /// Whether the settings sheet is presented. Not used on tvOS, where the settings are a tab.
+    var isSettingsPresented = false
+
     @ObservationIgnored
     let playback: PlaybackController
 
@@ -65,6 +68,8 @@ final class AppCoordinator {
 
     /// Returns from Picture in Picture to the talk that is playing.
     func restore(talk: Talk, recording: Recording) async {
+        // The settings sheet would cover the talk.
+        isSettingsPresented = false
         if currentPath.last?.talkID != talk.id {
             push(.talk(talk))
         }
@@ -77,8 +82,9 @@ final class AppCoordinator {
 
     /// Shows the target of a deep link on top of the current tab, whatever state the app is in.
     func open(_ link: DeepLink) {
-        // A presented player would cover the destination.
+        // A presented player or settings sheet would cover the destination.
         isPlayerPresented = false
+        isSettingsPresented = false
 
         switch link {
         case .talk(let id, let action):

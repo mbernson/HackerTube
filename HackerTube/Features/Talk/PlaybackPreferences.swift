@@ -15,7 +15,8 @@ struct PlaybackPreferences: Equatable {
     var chosenLanguages: [Locale.LanguageCode] = []
     /// The languages from the system settings, most preferred first.
     var deviceLanguages: [Locale.LanguageCode] = []
-    /// Whether the user has asked to use less data, by turning on Low Data Mode for the current network.
+    /// Whether the user has asked to use less data, by turning on low data mode in the app's settings, or Low Data Mode
+    /// for the current network.
     var isDataConstrained = false
 
     /// The quality to start a talk in, if it is available.
@@ -36,7 +37,10 @@ extension PlaybackPreferences {
     }
 
     init(userDefaults: UserDefaults, deviceLanguages: [Locale.LanguageCode], isDataConstrained: Bool) {
-        self.init(deviceLanguages: deviceLanguages, isDataConstrained: isDataConstrained)
+        self.init(
+            deviceLanguages: deviceLanguages,
+            isDataConstrained: isDataConstrained || userDefaults.lowDataModeEnabled
+        )
         if let quality = userDefaults.string(forKey: UserDefaultsKey.preferredQuality.rawValue)
             .flatMap(RecordingQuality.init)
         {
@@ -50,8 +54,8 @@ extension PlaybackPreferences {
     func remember(_ choice: PlaybackOptions.Choice, in userDefaults: UserDefaults) {
         switch choice {
         case .quality(let quality):
-            // Only listening to the audio is a choice for a single talk, but the video quality is remembered. In Low
-            // Data Mode it isn't, because the choice may not apply to other networks.
+            // Only listening to the audio is a choice for a single talk, but the video quality is remembered. In low
+            // data mode it isn't, because the choice may not apply to other networks, or once the mode is turned off.
             guard quality != .audio, !isDataConstrained else { return }
             userDefaults.set(quality.rawValue, forKey: UserDefaultsKey.preferredQuality.rawValue)
         case .languageOption(let recording):

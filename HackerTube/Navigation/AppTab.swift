@@ -11,4 +11,8 @@ enum AppTab: Hashable, CaseIterable, Sendable {
     case popular
     case conferences
     case search
+    #if os(tvOS)
+        /// On Apple TV, the settings are in a tab. Other platforms present the settings in a sheet.
+        case settings
+    #endif
 }
