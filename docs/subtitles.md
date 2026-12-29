@@ -75,14 +75,14 @@ On 28 December 2026 we sampled 26,700 of the 106,757 recordings in the API. 566 
 
 ## Limitations
 
-- Only `video/mp4` recordings are supported. The app doesn't play the other video formats (WebM and Ogg) either.
+- Only `video/mp4` recordings are supported. AVFoundation can't play the other video formats (WebM and Ogg) either, see [Recording selection](recording-selection.md#formats).
 - The system can add translations of its own to the menu, next to the subtitles from media.ccc.de. We have seen this on an iPhone with iOS 27.3.
 - The menu shows only the language, not whether the subtitles were generated automatically (the `auto` state).
 - The subtitles and the header are loaded before playback starts, which adds some delay. This has not been measured.
 - A mirror that fails while the video is streaming makes it stall, without an error that starts a retry. This was tested with a local server. A video without subtitles does the same, except when the mirror fails before sending any video data: then only the plain video reports an error.
 - A mirror that doesn't respond delays playback. Every attempt to load the header or a subtitle file times out after 10 seconds, and there are up to three attempts.
 - Talks with a subtitle file that doesn't exist on any mirror start more than a second later, because its download is retried.
-- AirPlay, Picture in Picture, and playback on tvOS and visionOS have not been tested. AirPlay may be a problem, because the receiver can't load the custom URL scheme by itself.
+- AirPlay and playback on visionOS have not been tested. Picture in Picture works, but not all subtitle behavior in it has been checked. On tvOS, videos with added subtitles play and have a subtitle menu, but the subtitles themselves have not been checked. AirPlay may be a problem, because the receiver can't load the custom URL scheme by itself.
 
 ## Code
 

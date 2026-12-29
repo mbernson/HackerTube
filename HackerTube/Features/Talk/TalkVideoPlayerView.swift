@@ -15,18 +15,11 @@ import MediaCCCApi
 /// also returns when playback failed, to try again.
 struct TalkVideoPlayerView: View {
     let talk: Talk
-    let preferredRecording: Recording?
+    /// What to play, or `nil` when that isn't known yet.
+    let options: PlaybackOptions?
+    var aspectRatio: CGFloat = 16 / 9
     @Environment(PlaybackController.self) private var playback
     @Environment(AppCoordinator.self) private var coordinator
-
-    var aspectRatio: CGFloat {
-        if let recording = preferredRecording, let width = recording.width, let height = recording.height {
-            let size = CGSize(width: width, height: height)
-            return size.width / size.height
-        } else {
-            return 16 / 9
-        }
-    }
 
     var body: some View {
         Group {
@@ -34,8 +27,8 @@ struct TalkVideoPlayerView: View {
                 TalkPlayerView(talk: talk)
             } else {
                 Button {
-                    if let preferredRecording {
-                        coordinator.play(talk: talk, recording: preferredRecording)
+                    if let options {
+                        coordinator.play(options)
                     }
                 } label: {
                     TalkThumbnail(talk: talk)
@@ -47,7 +40,7 @@ struct TalkVideoPlayerView: View {
                         }
                 }
                 .buttonStyle(.plain)
-                .disabled(preferredRecording == nil)
+                .disabled(options == nil)
                 .accessibilityLabel("Play")
             }
         }
@@ -59,7 +52,7 @@ struct TalkVideoPlayerView: View {
 
 #Preview {
     let playback = PlaybackController()
-    TalkVideoPlayerView(talk: .example, preferredRecording: .example)
+    TalkVideoPlayerView(talk: .example, options: PlaybackOptions(talk: .example, recordings: [.example], preferences: .init()))
         .environment(playback)
         .environment(AppCoordinator(playback: playback))
 }

@@ -22,6 +22,20 @@ final class PlaybackController {
 
     private(set) var currentTalk: Talk?
     private(set) var currentRecording: Recording?
+    /// The language of the audio track that is playing, if known.
+    private(set) var currentLanguage: Locale.LanguageCode?
+
+    /// The options of the current talk, to offer in the player.
+    private(set) var options: PlaybackOptions?
+
+    /// Whether the user wants the current recording to play. This is also true while it is loading, or when it failed.
+    var isPlaybackRequested: Bool {
+        wantsToPlay || startsWhenLoaded
+    }
+
+    /// The talk that the player's current item belongs to. This lags behind ``currentTalk`` while an item is prepared.
+    @ObservationIgnored
+    private var playerItemTalkID: Talk.ID?
 
     private(set) var isPlaying = false {
         didSet {
@@ -64,6 +78,9 @@ final class PlaybackController {
     private var timeControlObserver: NSKeyValueObservation?
 
     @ObservationIgnored
+    private var mediaSelectionObserver: (any NSObjectProtocol)?
+
+    @ObservationIgnored
     private let retryPolicy: PlaybackRetryPolicy
 
     @ObservationIgnored
@@ -80,6 +97,10 @@ final class PlaybackController {
     /// Whether the recording that is being loaded should start playing when it is ready. Pausing cancels that.
     @ObservationIgnored
     private var startsWhenLoaded = false
+
+    /// Identifies the latest recording that is being prepared. It is `nil` once that recording is in the player.
+    @ObservationIgnored
+    private var preparationID: UUID?
 
     /// Where playback should start, for as long as the current recording hasn't played.
     @ObservationIgnored
@@ -112,33 +133,75 @@ final class PlaybackController {
             let reason = notification.userInfo?[rateChangeReasonKey] as? AVPlayer.RateDidChangeReason
             MainActor.assumeIsolated { self?.rateDidChange(reason: reason) }
         }
+        mediaSelectionObserver = NotificationCenter.default.addObserver(
+            forName: AVPlayerItem.mediaSelectionDidChangeNotification, object: nil, queue: .main
+        ) { [weak self] _ in
+            Task { @MainActor [weak self] in
+                await self?.updateCurrentLanguage()
+            }
+        }
+    }
+
+    /// Loads the selected recording, and keeps the other options to offer them in the player.
+    func load(_ options: PlaybackOptions, autoplay: Bool) async {
+        self.options = options
+        await load(
+            talk: options.talk, recording: options.selectedRecording, language: options.selectedLanguage,
+            autoplay: autoplay)
+    }
+
+    /// Applies a choice that the user made in the player, and remembers it for the next talks.
+    func select(_ choice: PlaybackOptions.Choice) {
+        guard var options else { return }
+        options.select(choice)
+        options.preferences.remember(choice, in: .standard)
+        switchOptions(to: options)
+    }
+
+    /// Switches to the options that were selected elsewhere, if their talk is loaded. This doesn't start playback.
+    func switchOptions(to options: PlaybackOptions) {
+        guard currentTalk?.id == options.talk.id else { return }
+        let autoplay = isPlaybackRequested
+        Task {
+            await load(options, autoplay: autoplay)
+        }
     }
 
     /// Loads a recording into the shared player, replacing the current item.
     ///
-    /// Does nothing if the recording is already loaded, apart from starting playback when requested.
-    func load(talk: Talk, recording: Recording, autoplay: Bool) async {
+    /// If the recording is already loaded, this only switches the language and starts playback when requested.
+    /// A different recording of the same talk continues at the current position.
+    /// - Parameter language: The language to play, or `nil` to leave the choice to the system.
+    func load(talk: Talk, recording: Recording, language: Locale.LanguageCode? = nil, autoplay: Bool) async {
         let isReload = recording == currentRecording && didFail
-        // A recording that failed halfway continues from there when it is loaded again.
-        let resumePosition = isReload ? startPosition : nil
         logger.notice(
             """
             Load talk \(talk.id, privacy: .public), recording: \(recording.filename, privacy: .public), \
             mime type: \(recording.mimeType, privacy: .public), autoplay: \(autoplay), \
-            already loaded: \(recording == self.currentRecording), reload after failure: \(isReload), \
-            resume position: \(resumePosition ?? 0)
+            already loaded: \(recording == self.currentRecording), reload after failure: \(isReload)
             """)
         startsWhenLoaded = autoplay
-        if recording != currentRecording || isReload {
+        if recording == currentRecording && !isReload {
+            if let language, language != currentLanguage {
+                preferLanguage(language)
+                await selectAudioTrack(for: language)
+            }
+            // The load that is still preparing this recording starts playback when it is done.
+            guard preparationID == nil else { return }
+        } else {
             // A different talk replaces the one in Picture in Picture. Close the PiP window, so the new talk only
             // plays in the view that started it instead of in both places at once.
-            stopPictureInPicture()
-            await prepareForPlayback(recording: recording, talk: talk, startPosition: resumePosition)
-            // Another talk may have been loaded meanwhile, and the position doesn't apply to that one.
-            if let resumePosition, currentRecording == recording {
-                await seek(to: resumePosition)
+            if talk.id != currentTalk?.id {
+                stopPictureInPicture()
             }
-            if !autoplay {
+            preferLanguage(language ?? (isReload ? currentLanguage : nil))
+            // Another recording may have been loaded in the meantime.
+            guard await prepareForPlayback(recording: recording, talk: talk) else { return }
+            if let startPosition {
+                await seek(to: startPosition)
+            }
+            guard currentRecording == recording else { return }
+            if !startsWhenLoaded, player.rate == 0 {
                 await preroll()
             }
         }
@@ -148,19 +211,22 @@ final class PlaybackController {
                 logger.notice("Not starting \(recording.filename, privacy: .public), it was paused while loading")
                 return
             }
-
-            if currentRecording != recording {
-                logger.warning(
-                    "Starting playback for \(recording.filename, privacy: .public), but another recording was loaded meanwhile"
-                )
-            }
-
             play()
         }
     }
 
-    func prepareForPlayback(recording: Recording, talk: Talk, startPosition: TimeInterval? = nil) async {
+    /// Puts a recording in the player. A recording of the talk that is already in the player continues at the same position.
+    /// - Returns: `false` if another recording was loaded in the meantime.
+    private func prepareForPlayback(recording: Recording, talk: Talk) async -> Bool {
         // Claim the slot before suspending, so a concurrent load for the same recording is skipped.
+        let preparationID = UUID()
+        self.preparationID = preparationID
+        if talk.id != currentTalk?.id {
+            startPosition = nil
+        }
+        if talk.id != options?.talk.id {
+            options = nil
+        }
         currentTalk = talk
         currentRecording = recording
         retryTask?.cancel()
@@ -168,7 +234,6 @@ final class PlaybackController {
         retryCount = 0
         didFail = false
         wantsToPlay = false
-        self.startPosition = startPosition
         itemStatusObserver?.invalidate()
         itemStatusObserver = nil
 
@@ -190,13 +255,27 @@ final class PlaybackController {
 
         let subtitledAsset = await loadingSubtitledAsset
 
-        // Another talk may have been loaded while the artwork and subtitles were being fetched.
-        guard currentRecording == recording else { return }
+        // Another recording may have been loaded while the artwork and subtitles were being fetched.
+        guard self.preparationID == preparationID else { return false }
+        self.preparationID = nil
+
+        // Continue where the previous recording of the same talk was. It kept playing until now, unless it failed or
+        // hadn't started, in which case the position is known already.
+        if startPosition == nil, playerItemTalkID == talk.id {
+            let position = player.currentTime().seconds
+            if position.isFinite, position > 0 {
+                startPosition = position
+            }
+        }
 
         replaceCurrentItem(with: recording, metadata: metadata, subtitledAsset: subtitledAsset)
+        playerItemTalkID = talk.id
         logger.info(
-            "Preparing playback of recording: \(recording.recordingURL.absoluteString, privacy: .public)"
-        )
+            """
+            Preparing playback of recording: \(recording.recordingURL.absoluteString, privacy: .public), \
+            position: \(self.startPosition ?? 0)
+            """)
+        return true
     }
 
     private func replaceCurrentItem(
@@ -277,6 +356,10 @@ final class PlaybackController {
         let isPause = reason == .setRateCalled || reason == .audioSessionInterrupted || reason == .appBackgrounded
         if isPause, player.timeControlStatus == .paused, player.currentItem?.status != .failed {
             wantsToPlay = false
+            // While the next recording is being prepared, the previous one can still be paused.
+            if preparationID != nil {
+                startsWhenLoaded = false
+            }
         }
     }
 
@@ -330,18 +413,66 @@ final class PlaybackController {
 
     func play() {
         wantsToPlay = true
+        startsWhenLoaded = false
         player.play()
     }
 
     private func seek(to position: TimeInterval) async {
         guard await waitUntilReadyToPlay() else { return }
-        await player.seek(to: CMTime(seconds: position, preferredTimescale: 600))
+        let didSeek = await player.seek(to: CMTime(seconds: position, preferredTimescale: 600))
+        // From now on, the player knows the position, and the user may change it before playback starts.
+        if didSeek, player.currentItem?.status == .readyToPlay {
+            startPosition = nil
+        }
     }
 
     func pause() {
         wantsToPlay = false
         startsWhenLoaded = false
         player.pause()
+    }
+
+    // MARK: Language
+
+    /// Makes the player pick the audio track in this language for new items.
+    private func preferLanguage(_ language: Locale.LanguageCode?) {
+        let criteria = language.map {
+            AVPlayerMediaSelectionCriteria(
+                preferredLanguages: [$0.identifier], preferredMediaCharacteristics: nil)
+        }
+        player.setMediaSelectionCriteria(criteria, forMediaCharacteristic: .audible)
+        currentLanguage = language
+    }
+
+    /// Switches the item that is playing to the audio track in this language, if it has one.
+    private func selectAudioTrack(for language: Locale.LanguageCode) async {
+        guard let item = player.currentItem,
+            let group = try? await item.asset.loadMediaSelectionGroup(for: .audible),
+            let option = group.options.first(where: { $0.locale?.language.languageCode == language })
+        else { return }
+        item.select(option, in: group)
+    }
+
+    /// Updates the current language after the audio track was changed, for example in the player's own menu.
+    private func updateCurrentLanguage() async {
+        guard preparationID == nil, let item = player.currentItem, let recording = currentRecording,
+            let group = try? await item.asset.loadMediaSelectionGroup(for: .audible),
+            item === player.currentItem, recording == currentRecording,
+            let language = item.currentMediaSelection.selectedMediaOption(in: group)?.locale?.language.languageCode,
+            recording.languages.contains(language)
+        else { return }
+        // The system stops selecting tracks by itself once one was selected explicitly. When this class does that, the
+        // current language is updated beforehand, so a different language was chosen in the player's own menu.
+        let isChosen = !item.currentMediaSelection.mediaSelectionCriteriaCanBeAppliedAutomatically(to: group)
+        logger.info("Audio track language: \(language.identifier, privacy: .public), chosen: \(isChosen)")
+        if isChosen, language != currentLanguage {
+            PlaybackPreferences.saveChosenLanguage(language, in: .standard)
+            // Keep this language when the recording has to be loaded again.
+            preferLanguage(language)
+        } else {
+            currentLanguage = language
+        }
+        options?.selectedLanguage = language
     }
 
     // MARK: Picture in Picture

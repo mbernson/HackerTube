@@ -77,6 +77,23 @@
         }
       }
     },
+    "Audio only" : {
+      "comment" : "Option to play only the audio of a talk.",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Nur Audio"
+          }
+        },
+        "nl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Alleen audio"
+          }
+        }
+      }
+    },
     "Conferences" : {
       "comment" : "Heading for the view and tab that displays a list of conferences.",
       "localizations" : {
@@ -163,6 +180,23 @@
         }
       }
     },
+    "Language" : {
+      "comment" : "Label of the menu to choose the language in which a talk is played.",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Sprache"
+          }
+        },
+        "nl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Taal"
+          }
+        }
+      }
+    },
     "Metadata" : {
       "comment" : "Title of the “metadata” pane on the talk detail page. This pane displays information about the talk such as the duration, speakers, release date, etcetera.",
       "localizations" : {
@@ -193,6 +227,40 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Modus"
+          }
+        }
+      }
+    },
+    "Multi-language" : {
+      "comment" : "Describes a file that has audio tracks in multiple languages.",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Mehrsprachig"
+          }
+        },
+        "nl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Meertalig"
+          }
+        }
+      }
+    },
+    "Multi-language (%@)" : {
+      "comment" : "Option to play a file that has audio tracks in multiple languages, which are listed.",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Mehrsprachig (%@)"
+          }
+        },
+        "nl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Meertalig (%@)"
           }
         }
       }
@@ -281,6 +349,23 @@
         }
       }
     },
+    "Playback options" : {
+      "comment" : "Accessibility label of the menu to choose the quality and language of a talk.",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Wiedergabeoptionen"
+          }
+        },
+        "nl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Afspeelopties"
+          }
+        }
+      }
+    },
     "Popular" : {
       "comment" : "Heading for the popular talks view and tab.",
       "localizations" : {
@@ -294,6 +379,23 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Populair"
+          }
+        }
+      }
+    },
+    "Quality" : {
+      "comment" : "Label of the menu to choose the quality in which a talk is played.",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Qualität"
+          }
+        },
+        "nl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Kwaliteit"
           }
         }
       }
