@@ -44,6 +44,11 @@ public struct Recording: Decodable, Identifiable, Equatable, Sendable {
         mimeType.starts(with: "video")
     }
 
+    /// Whether this is a SubRip (srt) or WebVTT file.
+    public var isSubtitle: Bool {
+        mimeType == "application/x-subrip" || mimeType == "text/vtt"
+    }
+
     init(
         size: Measurement<UnitInformationStorage>?, length: TimeInterval?, mimeType: String,
         language: String, filename: String, state: String, folder: String, label: String? = nil,

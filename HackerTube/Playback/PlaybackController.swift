@@ -9,6 +9,7 @@ import AVKit
 import MediaCCCApi
 import Foundation
 import os.log
+import VideoPlayback
 
 /// Controls video playback app-wide.
 ///
@@ -48,6 +49,13 @@ final class PlaybackController {
 
     @ObservationIgnored
     private let factory = TalkMetadataFactory()
+
+    @ObservationIgnored
+    private let client = MediaCCCApiClient(urlSession: .mediaCCCApi)
+
+    /// Keeps the current item's subtitles working, if it has any.
+    @ObservationIgnored
+    private var subtitledAsset: SubtitledAsset?
 
     @ObservationIgnored
     private let logger = Logger(subsystem: Bundle.main.bundleIdentifier!, category: "PlaybackController")
@@ -166,6 +174,8 @@ final class PlaybackController {
 
         player.defaultRate = UserDefaults.standard.float(forKey: UserDefaultsKey.playbackRate.rawValue)
 
+        async let loadingSubtitledAsset = loadSubtitledAsset(recording: recording, talk: talk)
+
         var metadata = factory.createMetadataItems(for: recording, talk: talk)
 
         // Fetch the poster artwork up front so the complete metadata set,
@@ -178,17 +188,21 @@ final class PlaybackController {
             metadata.append(posterImageMetadata)
         }
 
-        // Another talk may have been loaded while the artwork was being fetched.
+        let subtitledAsset = await loadingSubtitledAsset
+
+        // Another talk may have been loaded while the artwork and subtitles were being fetched.
         guard currentRecording == recording else { return }
 
-        replaceCurrentItem(with: recording, metadata: metadata)
+        replaceCurrentItem(with: recording, metadata: metadata, subtitledAsset: subtitledAsset)
         logger.info(
             "Preparing playback of recording: \(recording.recordingURL.absoluteString, privacy: .public)"
         )
     }
 
-    private func replaceCurrentItem(with recording: Recording, metadata: [AVMetadataItem]) {
-        let asset = AVURLAsset(url: recording.recordingURL, options: [
+    private func replaceCurrentItem(
+        with recording: Recording, metadata: [AVMetadataItem], subtitledAsset: SubtitledAsset?
+    ) {
+        let asset = subtitledAsset?.asset ?? AVURLAsset(url: recording.recordingURL, options: [
             AVURLAssetOverrideMIMETypeKey : recording.mimeType,
         ])
         let playerItem = AVPlayerItem(asset: asset, automaticallyLoadedAssetKeys: [.commonMetadata])
@@ -200,13 +214,15 @@ final class PlaybackController {
             }
         }
         player.replaceCurrentItem(with: playerItem)
+        self.subtitledAsset = subtitledAsset
     }
 
     // MARK: Retrying
 
     private func itemDidFail(_ item: AVPlayerItem) {
         // Ignore an item that has been replaced, or is about to be.
-        guard item === player.currentItem, itemStatusObserver != nil, let currentRecording else { return }
+        guard item === player.currentItem, itemStatusObserver != nil, let currentTalk, let currentRecording
+        else { return }
 
         let position = item.currentTime().seconds
         if position.isFinite, position > 0 {
@@ -230,14 +246,17 @@ final class PlaybackController {
         retryTask = Task { [weak self] in
             try? await Task.sleep(for: delay)
             guard !Task.isCancelled else { return }
-            self?.retry(currentRecording, metadata: metadata)
+            // The previous asset keeps using the mirror that failed, so it can't be used again.
+            let subtitledAsset = await self?.loadSubtitledAsset(recording: currentRecording, talk: currentTalk)
+            guard !Task.isCancelled else { return }
+            self?.retry(currentRecording, metadata: metadata, subtitledAsset: subtitledAsset)
         }
     }
 
-    private func retry(_ recording: Recording, metadata: [AVMetadataItem]) {
+    private func retry(_ recording: Recording, metadata: [AVMetadataItem], subtitledAsset: SubtitledAsset?) {
         // Replacing the item resets the player, so remember whether it has to play.
         let wantsToPlay = wantsToPlay
-        replaceCurrentItem(with: recording, metadata: metadata)
+        replaceCurrentItem(with: recording, metadata: metadata, subtitledAsset: subtitledAsset)
         if let startPosition {
             player.seek(to: CMTime(seconds: startPosition, preferredTimescale: 600))
         }
@@ -258,6 +277,25 @@ final class PlaybackController {
         let isPause = reason == .setRateCalled || reason == .audioSessionInterrupted || reason == .appBackgrounded
         if isPause, player.timeControlStatus == .paused, player.currentItem?.status != .failed {
             wantsToPlay = false
+        }
+    }
+
+    /// Adds the talk's subtitles to the recording. Returns `nil` when there are none, or when that isn't possible, in
+    /// which case the recording should be played as it is.
+    private func loadSubtitledAsset(recording: Recording, talk: Talk) async -> SubtitledAsset? {
+        // Only for mp4 files, we support adding in the subtitles dynamically.
+        guard recording.mimeType == "video/mp4" else { return nil }
+        do {
+            // Like the website, hide WebVTT files in the "todo" state, which are placeholders or unfinished.
+            // SubRip files in that state are usable, machine-generated transcripts.
+            let subtitles = try await client.recordings(for: talk)
+                .filter { $0.isSubtitle && !($0.mimeType == "text/vtt" && $0.state == "todo") }
+                .map { SubtitledAsset.SubtitleFile(url: $0.recordingURL, language: $0.language) }
+            guard !subtitles.isEmpty else { return nil }
+            return try await SubtitledAsset(videoURL: recording.recordingURL, subtitles: subtitles)
+        } catch {
+            logger.warning("Playing without subtitles: \(error)")
+            return nil
         }
     }
 

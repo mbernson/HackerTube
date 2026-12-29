@@ -30,7 +30,7 @@ The drawback of our approach is that a retry can end up at the same mirror, or a
 
 1. `PlaybackController` observes the status of the current player item.
 2. When it fails, `PlaybackRetryPolicy` decides from the error and the number of previous retries whether to try again, and after how long.
-3. After the delay, the controller replaces the item with a new one for the same URL. The metadata and artwork are reused.
+3. After the delay, the controller replaces the item with a new one for the same URL. The metadata and artwork are reused. Subtitles are added again, because a `SubtitledAsset` keeps using the mirror that failed (see [Subtitles](subtitles.md#when-a-mirror-fails)).
 4. The new item seeks to where playback failed, and plays if the video was supposed to be playing.
 5. As soon as the video plays, the number of retries is reset.
 
@@ -71,18 +71,18 @@ I started the same talk six times in the iOS simulator on 21 December 2026. Two 
 ## Limitations
 
 - Only a player item that fails is retried. If a video stalls without failing, it is left to `AVPlayer`.
-- A mirror that fails halfway through a video has not been tested, including continuing from that position.
+- A mirror that fails halfway through a video makes it stall, without an error. In a test with a local server, it was therefore not retried.
 - A mirror that is slow, but does respond, is not replaced by a faster one.
 - A mirror that times out delays the first retry until the system gives up on the connection.
-- A retry creates a plain player item from the recording's URL. The `feature/subtitles` branch plays videos with subtitles through a `SubtitledAsset`, which keeps using the mirror that served the header. When both branches are merged, `replaceCurrentItem(with:metadata:)` has to create a new `SubtitledAsset` for each retry. Otherwise the subtitles disappear after a retry. Reusing the old one would request the video from the same broken mirror.
 
 ## Code
 
 | File | Purpose |
 | --- | --- |
-| [`PlaybackRetryPolicy.swift`](../HackerTube/Playback/PlaybackRetryPolicy.swift) | Decides whether and when to retry |
+| [`PlaybackRetryPolicy.swift`](../HackerTubePackages/Sources/VideoPlayback/Playback/PlaybackRetryPolicy.swift) | Decides whether and when to retry |
 | [`PlaybackController.swift`](../HackerTube/Playback/PlaybackController.swift) | Detects failures and replaces the player item |
 | [`TalkVideoPlayerView.swift`](../HackerTube/Features/Talk/TalkVideoPlayerView.swift) | Shows the play button again after the last retry on iOS |
-| [`PlaybackRetryTests.swift`](../HackerTubeTests/PlaybackRetryTests.swift) | Tests for the policy, giving up and loading again |
+| [`PlaybackRetryPolicyTests.swift`](../HackerTubePackages/Tests/VideoPlaybackTests/PlaybackRetryPolicyTests.swift) | Tests for the policy |
+| [`PlaybackControllerTests.swift`](../HackerTubeTests/PlaybackControllerTests.swift) | Tests for giving up and loading again |
 
 Retries are logged by `PlaybackController`. Filter the console on "Retry" or "Giving up" to see them.

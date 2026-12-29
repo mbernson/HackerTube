@@ -2,9 +2,18 @@
   "configurations" : [
     {
       "id" : "28B4137C-796A-4333-88DB-1D78C65D4251",
-      "name" : "Configuration 1",
+      "name" : "English",
       "options" : {
-
+        "language" : "en",
+        "region" : "GB"
+      }
+    },
+    {
+      "id" : "3AEE6A3A-DE39-4D60-8273-F719EB23AAE4",
+      "name" : "German",
+      "options" : {
+        "language" : "de",
+        "region" : "DE"
       }
     }
   ],
@@ -17,6 +26,20 @@
         "containerPath" : "container:HackerTube.xcodeproj",
         "identifier" : "D591395828958B2600369402",
         "name" : "HackerTubeTests"
+      }
+    },
+    {
+      "target" : {
+        "containerPath" : "container:NanoSVG",
+        "identifier" : "NanoSVGTests",
+        "name" : "NanoSVGTests"
+      }
+    },
+    {
+      "target" : {
+        "containerPath" : "container:HackerTubePackages",
+        "identifier" : "VideoPlaybackTests",
+        "name" : "VideoPlaybackTests"
       }
     }
   ],

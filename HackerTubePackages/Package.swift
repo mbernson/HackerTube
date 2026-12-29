@@ -1,17 +1,21 @@
-// swift-tools-version: 6.0
+// swift-tools-version: 6.4
 // The swift-tools-version declares the minimum version of Swift required to build this package.
 
 import PackageDescription
 
 let package = Package(
-    name: "MediaCCCApi",
-    defaultLocalization: "de",
-    platforms: [.tvOS(.v17), .iOS(.v17), .macOS(.v14)],
+    name: "HackerTubePackages",
+    defaultLocalization: "en",
+    platforms: [.tvOS(.v18), .iOS(.v18), .macOS(.v15)],
     products: [
+        .library(
+            name: "VideoPlayback",
+            targets: ["VideoPlayback"]
+        ),
         .library(
             name: "MediaCCCApi",
             targets: ["MediaCCCApi"]
-        )
+        ),
     ],
     targets: [
         .target(
@@ -19,6 +23,8 @@ let package = Package(
             resources: [
                 .process("Resources/Localizable.xcstrings")
             ]
-        )
+        ),
+        .target(name: "VideoPlayback"),
+        .testTarget(name: "VideoPlaybackTests", dependencies: ["VideoPlayback"]),
     ]
 )
