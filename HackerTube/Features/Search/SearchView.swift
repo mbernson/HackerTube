@@ -56,7 +56,16 @@ struct SearchView: View {
             #if !os(tvOS)
                 .navigationTitle("Search")
             #endif
-            .searchable(text: $query, prompt: "Search talks...")
+            #if os(iOS)
+                // The default placement hides the search bar until you pull down.
+                .searchable(
+                    text: $query,
+                    placement: .navigationBarDrawer(displayMode: .always),
+                    prompt: "Search talks..."
+                )
+            #else
+                .searchable(text: $query, prompt: "Search talks...")
+            #endif
             .onChange(of: query) { _, query in
                 searchContext.send(query: query)
             }
