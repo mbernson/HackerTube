@@ -146,6 +146,23 @@
         }
       }
     },
+    "Documents" : {
+      "comment" : "Title of the “documents” pane on the talk detail page. This pane lists the PDF files that come with the talk.",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Dokumente"
+          }
+        },
+        "nl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Documenten"
+          }
+        }
+      }
+    },
     "Done" : {
       "comment" : "A generic “done” bar button label, for example for use with sheets.",
       "localizations" : {
@@ -176,6 +193,23 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Kon geen data laden uit de media.ccc.de API"
+          }
+        }
+      }
+    },
+    "Failed to load the document" : {
+      "comment" : "Title of an alert that is shown when a PDF file could not be downloaded.",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Dokument konnte nicht geladen werden"
+          }
+        },
+        "nl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Kan het document niet laden"
           }
         }
       }
@@ -465,6 +499,23 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Doorzoek talks..."
+          }
+        }
+      }
+    },
+    "Slides" : {
+      "comment" : "Name of a PDF file with the slides of a talk.",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Folien"
+          }
+        },
+        "nl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Slides"
           }
         }
       }
