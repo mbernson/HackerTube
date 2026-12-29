@@ -1,6 +1,6 @@
 //
 //  SubtitleParser.swift
-//  HackerTube
+//  HackerTubePackages
 //
 //  Created by Mathijs Bernson on 28/12/2026.
 //
@@ -8,7 +8,7 @@
 import Foundation
 
 /// Reads the cues from a WebVTT or SubRip (srt) file. Styling, positioning and markup are dropped.
-nonisolated enum SubtitleParser {
+enum SubtitleParser {
     static func parse(_ string: String) -> [SubtitleCue] {
         let lines = string
             .replacingOccurrences(of: "\u{feff}", with: "")

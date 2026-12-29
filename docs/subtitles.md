@@ -89,10 +89,11 @@ On 28 December 2026 we sampled 26,700 of the 106,757 recordings in the API. 566 
 | File | Purpose |
 | --- | --- |
 | [`PlaybackController.swift`](../HackerTube/Playback/PlaybackController.swift) | Decides whether to add subtitles |
-| [`SubtitledAsset.swift`](../HackerTube/Playback/Subtitles/SubtitledAsset.swift) | Downloads the parts and streams the result |
-| [`MP4SubtitleMuxer.swift`](../HackerTube/Playback/Subtitles/MP4SubtitleMuxer.swift) | Adds subtitle tracks to the MP4 header |
-| [`SubtitleParser.swift`](../HackerTube/Playback/Subtitles/SubtitleParser.swift) | Parses SubRip and WebVTT files |
-| [`SubtitleTrack.swift`](../HackerTube/Playback/Subtitles/SubtitleTrack.swift) | The parsed subtitles |
-| [`SubtitleTests.swift`](../HackerTubeTests/SubtitleTests.swift) | Tests for the parser and the muxer |
+| [`SubtitledAsset.swift`](../HackerTubePackages/Sources/VideoPlayback/Subtitles/SubtitledAsset.swift) | Downloads the parts and streams the result |
+| [`MP4SubtitleMuxer.swift`](../HackerTubePackages/Sources/VideoPlayback/Subtitles/MP4SubtitleMuxer.swift) | Adds subtitle tracks to the MP4 header |
+| [`SubtitleParser.swift`](../HackerTubePackages/Sources/VideoPlayback/Subtitles/SubtitleParser.swift) | Parses SubRip and WebVTT files |
+| [`SubtitleTrack.swift`](../HackerTubePackages/Sources/VideoPlayback/Subtitles/SubtitleTrack.swift) | The parsed subtitles |
+| [`SubtitleTests.swift`](../HackerTubePackages/Tests/VideoPlaybackTests/SubtitleTests.swift) | Tests for the parser |
+| [`MP4SubtitleMuxerTests.swift`](../HackerTubePackages/Tests/VideoPlaybackTests/MP4SubtitleMuxerTests.swift) | Tests for the muxer |
 
 To try it, open a talk that has subtitles, such as `ccctube://talk/67fc59ed-a487-5e7c-97bf-1a508a460e10/play`, and turn them on in the player's ••• menu.

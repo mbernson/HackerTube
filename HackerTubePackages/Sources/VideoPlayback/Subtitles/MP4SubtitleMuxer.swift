@@ -1,6 +1,6 @@
 //
 //  MP4SubtitleMuxer.swift
-//  HackerTube
+//  HackerTubePackages
 //
 //  Created by Mathijs Bernson on 28/12/2026.
 //
@@ -12,7 +12,7 @@ import Foundation
 /// AVFoundation has no API for attaching an external subtitle file, and `AVMutableComposition` drops the media
 /// selection groups that the system's audio and subtitle menus are built from. A subtitle track inside the file does
 /// get the native menu, so this creates one in the same format (`tx3g`) that common tools use.
-nonisolated enum MP4SubtitleMuxer {
+enum MP4SubtitleMuxer {
     enum MuxError: Error {
         case malformedHeader
         /// None of the tracks has a cue within the duration of the video.
@@ -253,8 +253,8 @@ nonisolated enum MP4SubtitleMuxer {
     }
 }
 
-/// Big-endian integers. The offsets are relative to the start of the data, whose indices must start at zero.
-private nonisolated extension Data {
+/// Assuming big-endian integers. The offsets are relative to the start of the data, whose indices must start at zero.
+private extension Data {
     func uint32(at offset: Int) -> Int {
         self[offset..<offset + 4].reduce(0) { $0 << 8 | Int($1) }
     }

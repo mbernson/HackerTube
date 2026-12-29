@@ -9,6 +9,7 @@ import AVKit
 import MediaCCCApi
 import Foundation
 import os.log
+import VideoPlayback
 
 /// Controls video playback app-wide.
 ///
@@ -289,8 +290,9 @@ final class PlaybackController {
             // SubRip files in that state are usable, machine-generated transcripts.
             let subtitles = try await client.recordings(for: talk)
                 .filter { $0.isSubtitle && !($0.mimeType == "text/vtt" && $0.state == "todo") }
+                .map { SubtitledAsset.SubtitleFile(url: $0.recordingURL, language: $0.language) }
             guard !subtitles.isEmpty else { return nil }
-            return try await SubtitledAsset(video: recording, subtitles: subtitles)
+            return try await SubtitledAsset(videoURL: recording.recordingURL, subtitles: subtitles)
         } catch {
             logger.warning("Playing without subtitles: \(error)")
             return nil

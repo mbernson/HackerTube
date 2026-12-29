@@ -79,9 +79,10 @@ I started the same talk six times in the iOS simulator on 21 December 2026. Two 
 
 | File | Purpose |
 | --- | --- |
-| [`PlaybackRetryPolicy.swift`](../HackerTube/Playback/PlaybackRetryPolicy.swift) | Decides whether and when to retry |
+| [`PlaybackRetryPolicy.swift`](../HackerTubePackages/Sources/VideoPlayback/Playback/PlaybackRetryPolicy.swift) | Decides whether and when to retry |
 | [`PlaybackController.swift`](../HackerTube/Playback/PlaybackController.swift) | Detects failures and replaces the player item |
 | [`TalkVideoPlayerView.swift`](../HackerTube/Features/Talk/TalkVideoPlayerView.swift) | Shows the play button again after the last retry on iOS |
-| [`PlaybackRetryTests.swift`](../HackerTubeTests/PlaybackRetryTests.swift) | Tests for the policy, giving up and loading again |
+| [`PlaybackRetryPolicyTests.swift`](../HackerTubePackages/Tests/VideoPlaybackTests/PlaybackRetryPolicyTests.swift) | Tests for the policy |
+| [`PlaybackControllerTests.swift`](../HackerTubeTests/PlaybackControllerTests.swift) | Tests for giving up and loading again |
 
 Retries are logged by `PlaybackController`. Filter the console on "Retry" or "Giving up" to see them.

@@ -15,7 +15,7 @@
   "packages": [
     {
       "kind": "local",
-      "path": "MediaCCCApi",
+      "path": "HackerTubePackages",
     }, {
       "kind": "local",
       "path": "NanoSVG",
@@ -46,7 +46,7 @@
         },
       ],
     },
-    { "path": "MediaCCCApi" },
+    { "path": "HackerTubePackages" },
     { "path": "NanoSVG" },
     {
       "kind": "folder",
@@ -111,6 +111,9 @@
           "build-phase": { "build-phase": "frameworks" },
         }, {
           "product-name": "NanoSVG",
+          "build-phase": { "build-phase": "frameworks" },
+        }, {
+          "product-name": "VideoPlayback",
           "build-phase": { "build-phase": "frameworks" },
         },
       ],

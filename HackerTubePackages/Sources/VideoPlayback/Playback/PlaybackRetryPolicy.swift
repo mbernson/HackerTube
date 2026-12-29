@@ -1,6 +1,6 @@
 //
 //  PlaybackRetryPolicy.swift
-//  HackerTube
+//  HackerTubePackages
 //
 //  Created by Mathijs Bernson on 21/12/2026.
 //
@@ -11,12 +11,19 @@ import Foundation
 ///
 /// The media.ccc.de CDN redirects every request to one of its mirrors, and some of those are unreachable at times.
 /// `AVPlayer` gives up on the first failure, while a new request is likely to be sent to a different mirror.
-nonisolated struct PlaybackRetryPolicy: Sendable {
+public struct PlaybackRetryPolicy: Sendable {
     /// How long to wait before each retry. There are as many retries as there are delays.
     var delays: [Duration] = [.milliseconds(250), .seconds(1), .seconds(2), .seconds(4)]
 
+    public init() {
+    }
+
+    public init(delays: [Duration]) {
+        self.delays = delays
+    }
+
     /// Returns how long to wait before retrying, or `nil` when playback should be given up.
-    func delay(afterFailure error: (any Error)?, previousRetries: Int) -> Duration? {
+    public func delay(afterFailure error: (any Error)?, previousRetries: Int) -> Duration? {
         guard delays.indices.contains(previousRetries), let error, Self.isMirrorFailure(error) else { return nil }
         return delays[previousRetries]
     }
