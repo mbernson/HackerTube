@@ -57,6 +57,13 @@ The CDN redirects to a mirror. The mirror that served the header is used for the
 
 `AVAssetResourceLoader` doesn't retain its delegate, so `PlaybackController` holds on to the `SubtitledAsset` during playback.
 
+### When a mirror fails
+
+Some mirrors fail at times, or don't have all files (see [Playback reliability](playback-reliability.md)). There are two levels of retries, which both use `PlaybackRetryPolicy`:
+
+- **Before playback**, `SubtitledAsset` requests the header and the subtitle files again, up to two times. If the header or all subtitle files still fail, the video plays without subtitles.
+- **When the player item fails**, `PlaybackController` creates a new `SubtitledAsset`. The old one can't be used again, because it would keep using the broken mirror.
+
 ## Formats in the wild
 
 On 28 December 2026 we sampled 26,700 of the 106,757 recordings in the API. 566 talks had subtitles, with 685 files in total:
@@ -69,9 +76,12 @@ On 28 December 2026 we sampled 26,700 of the 106,757 recordings in the API. 566 
 ## Limitations
 
 - Only `video/mp4` recordings are supported. The app doesn't play the other video formats (WebM and Ogg) either.
+- The system can add translations of its own to the menu, next to the subtitles from media.ccc.de. We have seen this on an iPhone with iOS 27.3.
 - The menu shows only the language, not whether the subtitles were generated automatically (the `auto` state).
 - The subtitles and the header are loaded before playback starts, which adds some delay. This has not been measured.
-- The CDN redirects every request to a mirror, and some of those fail at times. For example, we have seen a mirror answer 404 for subtitle files that other mirrors do have. Failed requests are not retried here: a failure before playback means that there are no subtitles, and a failure during playback stops the video. The retry policy on the `feature/playback-reliability` branch creates a new player item from the original URL, so when that is merged, it has to create a new `SubtitledAsset` instead.
+- A mirror that fails while the video is streaming makes it stall, without an error that starts a retry. This was tested with a local server. A video without subtitles does the same, except when the mirror fails before sending any video data: then only the plain video reports an error.
+- A mirror that doesn't respond delays playback. Every attempt to load the header or a subtitle file times out after 10 seconds, and there are up to three attempts.
+- Talks with a subtitle file that doesn't exist on any mirror start more than a second later, because its download is retried.
 - AirPlay, Picture in Picture, and playback on tvOS and visionOS have not been tested. AirPlay may be a problem, because the receiver can't load the custom URL scheme by itself.
 
 ## Code

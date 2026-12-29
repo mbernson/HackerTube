@@ -22,15 +22,21 @@ nonisolated final class SubtitledAsset: Sendable {
     /// `AVAssetResourceLoader` doesn't retain its delegate, so this object has to outlive playback.
     private let loader: ResourceLoader
 
+    /// How to retry the requests that have to finish before playback can start. That is why there are only a few retries.
+    static let defaultRetryPolicy = PlaybackRetryPolicy(delays: [.milliseconds(250), .seconds(1)])
+
     /// - Parameter subtitles: Recordings of WebVTT or SubRip files.
-    init(video: Recording, subtitles: [Recording]) async throws {
+    init(
+        video: Recording, subtitles: [Recording], retryPolicy: PlaybackRetryPolicy = defaultRetryPolicy
+    ) async throws {
         let configuration = URLSessionConfiguration.ephemeral
         configuration.timeoutIntervalForRequest = 10
         let session = URLSession(configuration: configuration)
         defer { session.finishTasksAndInvalidate() }
 
-        async let header = Self.loadHeader(of: video.recordingURL, session: session)
-        let tracks = await Self.loadTracks(subtitles, session: session)
+        async let header = Self.loadHeader(
+            of: video.recordingURL, session: session, retryPolicy: retryPolicy)
+        let tracks = await Self.loadTracks(subtitles, session: session, retryPolicy: retryPolicy)
         guard !tracks.isEmpty else { throw LoadingError.noSubtitles }
 
         let original = try await header
@@ -57,13 +63,15 @@ nonisolated final class SubtitledAsset: Sendable {
         loader.invalidate()
     }
 
-    private static func loadTracks(_ recordings: [Recording], session: URLSession) async -> [SubtitleTrack] {
+    private static func loadTracks(
+        _ recordings: [Recording], session: URLSession, retryPolicy: PlaybackRetryPolicy
+    ) async -> [SubtitleTrack] {
         await withTaskGroup(of: (Int, SubtitleTrack?).self) { group in
             for (index, recording) in recordings.enumerated() {
                 group.addTask {
                     guard
                         let (data, response) = try? await load(
-                            URLRequest(url: recording.recordingURL), session: session),
+                            URLRequest(url: recording.recordingURL), session: session, retryPolicy: retryPolicy),
                         response.statusCode == 200
                     else { return (index, nil) }
                     let cues = SubtitleParser.parse(String(decoding: data, as: UTF8.self))
@@ -86,11 +94,14 @@ nonisolated final class SubtitledAsset: Sendable {
     }
 
     /// Finds the `moov` box, which is at the start of nearly all files, but may also come after the media data.
-    private static func loadHeader(of url: URL, session: URLSession) async throws -> Header {
+    private static func loadHeader(
+        of url: URL, session: URLSession, retryPolicy: PlaybackRetryPolicy
+    ) async throws -> Header {
         var chunkStart = 0
         // Every iteration skips a box that is too large to load, which should only be the media data.
         for _ in 0..<5 {
-            let (chunk, response) = try await load(chunkStart..<chunkStart + 65_536, of: url, session: session)
+            let (chunk, response) = try await load(
+                chunkStart..<chunkStart + 65_536, of: url, session: session, retryPolicy: retryPolicy)
             guard let resolvedURL = response.url,
                 let length = response.value(forHTTPHeaderField: "Content-Range")?.split(separator: "/").last
                     .flatMap({ Int($0) })
@@ -105,7 +116,8 @@ nonisolated final class SubtitledAsset: Sendable {
                     var moov = Data(chunk[offset..<min(end, chunk.count)])
                     if end > chunk.count {
                         let rest = chunkStart + chunk.count..<chunkStart + end
-                        moov.append(try await load(rest, of: url, session: session).0)
+                        moov.append(
+                            try await load(rest, of: url, session: session, retryPolicy: retryPolicy).0)
                         guard moov.count == box.size else { throw LoadingError.unexpectedResponse }
                     }
                     return Header(
@@ -121,9 +133,10 @@ nonisolated final class SubtitledAsset: Sendable {
     }
 
     private static func load(
-        _ range: Range<Int>, of url: URL, session: URLSession
+        _ range: Range<Int>, of url: URL, session: URLSession, retryPolicy: PlaybackRetryPolicy
     ) async throws -> (Data, HTTPURLResponse) {
-        let (data, response) = try await load(URLRequest(url: url, byteRange: range), session: session)
+        let (data, response) = try await load(
+            URLRequest(url: url, byteRange: range), session: session, retryPolicy: retryPolicy)
         guard response.statusCode == 206,
             // The range may extend past the end of the file.
             !data.isEmpty, data.count <= range.count
@@ -131,9 +144,27 @@ nonisolated final class SubtitledAsset: Sendable {
         return (data, response)
     }
 
+    /// Every attempt is made to the CDN, which can redirect it to a different mirror than the one that failed.
+    private static func load(
+        _ request: URLRequest, session: URLSession, retryPolicy: PlaybackRetryPolicy
+    ) async throws -> (Data, HTTPURLResponse) {
+        var retries = 0
+        while true {
+            do {
+                return try await load(request, session: session)
+            } catch {
+                guard let delay = retryPolicy.delay(afterFailure: error, previousRetries: retries) else { throw error }
+                retries += 1
+                try await Task.sleep(for: delay)
+            }
+        }
+    }
+
     private static func load(_ request: URLRequest, session: URLSession) async throws -> (Data, HTTPURLResponse) {
         let (data, response) = try await session.data(for: request)
         guard let response = response as? HTTPURLResponse else { throw LoadingError.unexpectedResponse }
+        // Some mirrors don't have all files.
+        guard response.statusCode != 404 else { throw URLError(.fileDoesNotExist) }
         guard response.statusCode < 500 else { throw URLError(.badServerResponse) }
         return (data, response)
     }

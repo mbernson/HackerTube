@@ -112,7 +112,13 @@ import Testing
 
         let asset = AVURLAsset(url: url)
         let group = try #require(try await asset.loadMediaSelectionGroup(for: .legible))
-        #expect(Set(group.options.compactMap(\.extendedLanguageTag)) == ["de", "en"])
+        // The system can add options of its own, such as translations.
+        #expect(Set(group.options.compactMap(\.extendedLanguageTag)).isSuperset(of: ["de", "en"]))
+        var languages: Set<String?> = []
+        for track in try await asset.loadTracks(withMediaType: .subtitle) {
+            languages.insert(try await track.load(.languageCode))
+        }
+        #expect(languages == ["deu", "eng"])
 
         let text = try await readSamples(of: .subtitle, in: asset)
         #expect(text.contains(Data([0, 5]) + Data("Hallo".utf8)))
