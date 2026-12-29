@@ -48,6 +48,15 @@ struct VideoPlayerView: UIViewControllerRepresentable {
         if playerViewController.player !== playback.player {
             playerViewController.player = playback.player
         }
+
+        #if os(tvOS)
+        if let options = playback.options,
+           let menu = UIMenu.playbackOptions(for: options, onSelect: playback.select) {
+            playerViewController.transportBarCustomMenuItems = [menu]
+        } else {
+            playerViewController.transportBarCustomMenuItems = []
+        }
+        #endif
     }
 
     func makeCoordinator() -> Coordinator {

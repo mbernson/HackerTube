@@ -30,6 +30,8 @@ struct TalkPlayerView: View {
 }
 
 #Preview {
+    let playback = PlaybackController()
     TalkPlayerView()
-        .environment(PlaybackController())
+        .environment(playback)
+        .environment(AppCoordinator(playback: playback))
 }

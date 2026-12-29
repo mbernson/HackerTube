@@ -13,7 +13,7 @@ struct RecordingsResponse: Decodable {
 
 /// A recording is a file that belongs to a talk (event).
 /// These can be video or audio recordings of the talk in different formats and languages (live-translation), subtitle tracks as srt or slides as pdf.
-public struct Recording: Decodable, Identifiable, Equatable, Sendable {
+public struct Recording: Decodable, Identifiable, Hashable, Sendable {
     /// Approximate file size, reported by the API in megabytes.
     public let size: Measurement<UnitInformationStorage>?
     /// duration in seconds
@@ -42,6 +42,11 @@ public struct Recording: Decodable, Identifiable, Equatable, Sendable {
 
     public var isVideo: Bool {
         mimeType.starts(with: "video")
+    }
+
+    /// Whether this shows only the slides, as a video or a document.
+    public var isSlides: Bool {
+        folder.starts(with: "slides")
     }
 
     /// Whether this is a SubRip (srt) or WebVTT file.

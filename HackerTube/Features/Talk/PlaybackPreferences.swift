@@ -1,0 +1,68 @@
+//
+//  PlaybackPreferences.swift
+//  HackerTube
+//
+//  Created by Mathijs Bernson on 29/12/2026.
+//
+
+import Foundation
+
+/// The user's preferences and circumstances that determine which recording is played.
+struct PlaybackPreferences: Equatable {
+    /// The video quality that the user chose before.
+    var quality: RecordingQuality = .hd
+    /// The languages that the user chose in the app, most preferred first.
+    var chosenLanguages: [Locale.LanguageCode] = []
+    /// The languages from the system settings, most preferred first.
+    var deviceLanguages: [Locale.LanguageCode] = []
+    /// Whether the user has asked to use less data, by turning on Low Data Mode for the current network.
+    var isDataConstrained = false
+
+    /// The quality to start a talk in, if it is available.
+    var initialQuality: RecordingQuality {
+        isDataConstrained && quality == .hd ? .sd : quality
+    }
+}
+
+extension PlaybackPreferences {
+    static var systemLanguages: [Locale.LanguageCode] {
+        let locales =
+            if #available(iOS 26, tvOS 26, *) {
+                Locale.preferredLocales
+            } else {
+                Locale.preferredLanguages.map(Locale.init(identifier:))
+            }
+        return locales.compactMap(\.language.languageCode)
+    }
+
+    init(userDefaults: UserDefaults, deviceLanguages: [Locale.LanguageCode], isDataConstrained: Bool) {
+        self.init(deviceLanguages: deviceLanguages, isDataConstrained: isDataConstrained)
+        if let quality = userDefaults.string(forKey: UserDefaultsKey.preferredQuality.rawValue)
+            .flatMap(RecordingQuality.init)
+        {
+            self.quality = quality
+        }
+        chosenLanguages = (userDefaults.stringArray(forKey: UserDefaultsKey.preferredLanguages.rawValue) ?? [])
+            .map { Locale.LanguageCode($0) }
+    }
+
+    /// Remembers a choice that the user made, for the next talks.
+    func remember(_ choice: PlaybackOptions.Choice, in userDefaults: UserDefaults) {
+        switch choice {
+        case .quality(let quality):
+            // Only listening to the audio is a choice for a single talk, but the video quality is remembered. In Low
+            // Data Mode it isn't, because the choice may not apply to other networks.
+            guard quality != .audio, !isDataConstrained else { return }
+            userDefaults.set(quality.rawValue, forKey: UserDefaultsKey.preferredQuality.rawValue)
+        case .languageOption(let recording):
+            // Choosing a file with multiple languages doesn't tell which one the user prefers.
+            guard recording.languages.count == 1 else { return }
+            Self.saveChosenLanguage(recording.languages[0], in: userDefaults)
+        }
+    }
+
+    /// Remembers the language that the user chose, for the next talks.
+    static func saveChosenLanguage(_ language: Locale.LanguageCode, in userDefaults: UserDefaults) {
+        userDefaults.set([language.identifier], forKey: UserDefaultsKey.preferredLanguages.rawValue)
+    }
+}

@@ -10,7 +10,6 @@ import MediaCCCApi
 
 struct TalkMetadataDetailPane: View {
     let talk: Talk
-    @Binding var selectedRecording: Recording?
     var viewModel: TalkViewModel
 
     var body: some View {
@@ -67,7 +66,6 @@ private struct CopyrightView: View {
 }
 
 #Preview {
-    @Previewable @State var selectedRecording: Recording? = .example
     @Previewable @State var viewModel = TalkViewModel()
-    TalkMetadataDetailPane(talk: .example, selectedRecording: $selectedRecording, viewModel: viewModel)
+    TalkMetadataDetailPane(talk: .example, viewModel: viewModel)
 }

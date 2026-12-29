@@ -47,18 +47,19 @@ final class AppCoordinator {
 
     // MARK: Playback
 
-    func play(talk: Talk, recording: Recording) {
+    /// Plays the selected recording of a talk, full screen on platforms that don't play inline.
+    func play(_ options: PlaybackOptions) {
         #if os(tvOS) || os(visionOS)
             // Keep a talk that is already playing in Picture in Picture there. A different talk closes the PiP
             // window (see `PlaybackController.load`) and plays full screen.
             let isAlreadyInPictureInPicture =
-                playback.isPictureInPictureActive && playback.currentRecording == recording
+                playback.isPictureInPictureActive && playback.currentRecording == options.selectedRecording
             if !isAlreadyInPictureInPicture {
                 isPlayerPresented = true
             }
         #endif
         Task {
-            await playback.load(talk: talk, recording: recording, autoplay: true)
+            await playback.load(options, autoplay: true)
         }
     }
 
@@ -84,10 +85,8 @@ final class AppCoordinator {
             let autoplay = action == .play
             if currentPath.last?.talkID == id {
                 // The talk is already on screen. Only start playback if that was requested.
-                if autoplay, let recording = playback.currentRecording, let talk = playback.currentTalk,
-                    talk.id == id
-                {
-                    play(talk: talk, recording: recording)
+                if autoplay, let options = playback.options, options.talk.id == id {
+                    play(options)
                 } else if autoplay {
                     // Replace the top destination so its view loads the talk and starts playback.
                     currentPath.removeLast()
