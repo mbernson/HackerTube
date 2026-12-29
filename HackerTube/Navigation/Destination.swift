@@ -64,7 +64,12 @@ extension View {
         navigationDestination(for: Destination.self) { destination in
             switch destination {
             case .talk(let talk):
-                TalkView(talk: talk)
+                #if os(tvOS) || os(visionOS)
+                    // The talk's page is shown first, and leads to the full-screen player.
+                    TalkView(talk: talk)
+                #else
+                    TalkView(talk: talk, autoplay: true)
+                #endif
             case .conference(let conference):
                 ConferenceView(conference: conference)
             case .deepLinkedTalk(let id, let autoplay):

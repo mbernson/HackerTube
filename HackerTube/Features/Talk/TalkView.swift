@@ -29,7 +29,9 @@ struct TalkView: View {
             guard talk != viewModel.currentTalk else { return }
             do {
                 try await viewModel.loadRecordings(for: talk)
-                if autoplay, let recording = viewModel.preferredRecording {
+
+                // The user may have left while the recordings were loading.
+                if autoplay, !Task.isCancelled, let recording = viewModel.preferredRecording {
                     coordinator.play(talk: talk, recording: recording)
                 }
             } catch is CancellationError {
