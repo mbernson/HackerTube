@@ -229,6 +229,28 @@ import UIKit
         #expect(viewModel.options?.selectedLanguage == nil)
         #expect(viewModel.options?.languageOptions.isEmpty == true)
     }
+
+    @Test func `Lists only the PDF files as documents`() {
+        let viewModel = makeViewModel(
+            languages: ["en"],
+            recordings: Self.recordings + [
+                .make(mimeType: "application/pdf", filename: "slides.pdf", folder: "slides-pdf"),
+                .make(mimeType: "video/mp4", filename: "slides.mp4", folder: "slides-h264-hd"),
+                .make(mimeType: "application/pdf", filename: "paper.pdf"),
+            ])
+        #expect(viewModel.documents.map(\.filename) == ["slides.pdf", "paper.pdf"])
+
+        // Another talk has its own documents.
+        viewModel.setRecordings(Self.recordings, for: .example)
+        #expect(viewModel.documents.isEmpty)
+    }
+
+    @Test func `Lists documents when nothing can be played`() {
+        let viewModel = makeViewModel(
+            languages: ["en"], recordings: [.make(mimeType: "application/pdf", filename: "slides.pdf")])
+        #expect(viewModel.options == nil)
+        #expect(viewModel.documents.map(\.filename) == ["slides.pdf"])
+    }
 }
 
 extension TalkViewModel {

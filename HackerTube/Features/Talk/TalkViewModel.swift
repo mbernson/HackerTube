@@ -23,6 +23,9 @@ class TalkViewModel {
     /// What can be played, and what is selected. It is `nil` until the recordings are loaded, or if none can be played.
     var options: PlaybackOptions?
 
+    /// The PDF files that come with the talk, such as the slides.
+    private(set) var documents: [Recording] = []
+
     var copyright: CopyrightState = .loading
 
     /// The aspect ratio of the talk's video, which is the same for every quality.
@@ -94,6 +97,7 @@ class TalkViewModel {
     func setRecordings(_ allRecordings: [Recording], for talk: Talk) {
         currentTalk = talk
         options = PlaybackOptions(talk: talk, recordings: allRecordings, preferences: preferences)
+        documents = allRecordings.filter(\.isPDF)
     }
 
     /// Applies a choice that the user made, and remembers it for the next talks.

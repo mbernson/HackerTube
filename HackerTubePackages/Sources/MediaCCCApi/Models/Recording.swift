@@ -54,6 +54,11 @@ public struct Recording: Decodable, Identifiable, Hashable, Sendable {
         mimeType == "application/x-subrip" || mimeType == "text/vtt"
     }
 
+    /// Whether this is a PDF document, which usually has the slides.
+    public var isPDF: Bool {
+        mimeType == "application/pdf"
+    }
+
     init(
         size: Measurement<UnitInformationStorage>?, length: TimeInterval?, mimeType: String,
         language: String, filename: String, state: String, folder: String, label: String? = nil,

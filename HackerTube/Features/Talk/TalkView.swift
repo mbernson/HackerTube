@@ -82,6 +82,7 @@ struct TalkView: View {
     #endif
 }
 
+#if !os(tvOS)
 /// Talk View with an inline player, used on iOS and macOS.
 private struct TalkViewDefault: View {
     let talk: Talk
@@ -90,7 +91,7 @@ private struct TalkViewDefault: View {
     @State var selectedDetailPane: TalkDetailPane = .about
 
     enum TalkDetailPane: Hashable {
-        case about, metadata
+        case about, metadata, documents
     }
 
     var body: some View {
@@ -104,6 +105,9 @@ private struct TalkViewDefault: View {
             Picker("Mode", selection: $selectedDetailPane) {
                 Text("About").tag(TalkDetailPane.about)
                 Text("Metadata").tag(TalkDetailPane.metadata)
+                if !viewModel.documents.isEmpty {
+                    Text("Documents").tag(TalkDetailPane.documents)
+                }
             }
             .pickerStyle(.segmented)
             .padding(.horizontal)
@@ -115,12 +119,21 @@ private struct TalkViewDefault: View {
                     TalkAboutDetailPane(talk: talk)
                 case .metadata:
                     TalkMetadataDetailPane(talk: talk, viewModel: viewModel)
+                case .documents:
+                    TalkDocumentsDetailPane(talk: talk, documents: viewModel.documents)
                 }
             }
             .safeAreaPadding()
         }
+        .onChange(of: viewModel.documents.isEmpty) { _, isEmpty in
+            // Another talk may not have documents, and then the pane can't be selected anymore.
+            if isEmpty, selectedDetailPane == .documents {
+                selectedDetailPane = .about
+            }
+        }
     }
 }
+#endif
 
 /// Talk View that is specific to tvOS and visionOS.
 private struct TalkViewTV: View {

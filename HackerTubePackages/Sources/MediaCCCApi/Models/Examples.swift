@@ -203,3 +203,24 @@ extension Array where Element == Recording {
 }
 
 // swiftlint:enable force_try
+
+extension Recording {
+    public static let examplePDF = Recording(
+        size: Measurement(value: 3, unit: .megabytes),
+        length: nil,
+        mimeType: "application/pdf",
+        language: "eng",
+        filename: "34c3-8782-intel_me_myths_and_reality.pdf",
+        state: "new",
+        folder: "slides-pdf",
+        isHighQuality: false,
+        width: nil,
+        height: nil,
+        updatedAt: nil,
+        recordingURL: URL(
+            string: "https://cdn.media.ccc.de/congress/2017/slides-pdf/34c3-8782-intel_me_myths_and_reality.pdf")!,
+        url: URL(string: "https://api.media.ccc.de/public/recordings/1")!,
+        eventURL: URL(string: "https://api.media.ccc.de/public/events/581ccbad-4bbf-47a2-8845-f52278d61061")!,
+        conferenceURL: URL(string: "https://api.media.ccc.de/public/conferences/34c3")!
+    )
+}
