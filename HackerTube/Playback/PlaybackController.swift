@@ -28,6 +28,14 @@ final class PlaybackController {
     /// The options of the current talk, to offer in the player.
     private(set) var options: PlaybackOptions?
 
+    /// Whether the current recording has a second video track, with only the slides. This is known once it is loaded.
+    private(set) var hasSlidesTrack = false
+
+    /// Whether to show only the slides, if the recording has a track for that. This applies to the current talk.
+    var showsSlidesOnly = false {
+        didSet { updateVideoTracks() }
+    }
+
     /// Whether the user wants the current recording to play. This is also true while it is loading, or when it failed.
     var isPlaybackRequested: Bool {
         wantsToPlay || startsWhenLoaded
@@ -109,6 +117,10 @@ final class PlaybackController {
     /// Observes the item in the player. It is `nil` while a new recording is being prepared.
     @ObservationIgnored
     private var itemStatusObserver: NSKeyValueObservation?
+
+    /// Observes the tracks of the item in the player, which are known once it is loaded.
+    @ObservationIgnored
+    private var itemTracksObserver: NSKeyValueObservation?
 
     @ObservationIgnored
     private var rateObserver: (any NSObjectProtocol)?
@@ -223,6 +235,7 @@ final class PlaybackController {
         self.preparationID = preparationID
         if talk.id != currentTalk?.id {
             startPosition = nil
+            showsSlidesOnly = false
         }
         if talk.id != options?.talk.id {
             options = nil
@@ -292,8 +305,33 @@ final class PlaybackController {
                 self?.itemDidFail(item)
             }
         }
+        hasSlidesTrack = false
+        itemTracksObserver = playerItem.observe(\.tracks, options: [.new]) { [weak self] _, _ in
+            Task { @MainActor [weak self] in
+                self?.updateVideoTracks()
+            }
+        }
         player.replaceCurrentItem(with: playerItem)
         self.subtitledAsset = subtitledAsset
+    }
+
+    // MARK: Slides
+
+    /// Shows either the normal video or only the slides, if the current item has both.
+    ///
+    /// Recordings with two video tracks have the normal video first and the slides second. AVFoundation has no media
+    /// selection group for them, so the tracks are switched directly.
+    private func updateVideoTracks() {
+        let tracks = player.currentItem?.tracks.filter { $0.assetTrack?.mediaType == .video } ?? []
+        let hasSlidesTrack = tracks.count == 2
+        if hasSlidesTrack != self.hasSlidesTrack {
+            self.hasSlidesTrack = hasSlidesTrack
+            logger.info("Recording has a slides track: \(hasSlidesTrack)")
+        }
+        guard hasSlidesTrack else { return }
+        for (track, isEnabled) in zip(tracks, [!showsSlidesOnly, showsSlidesOnly]) where track.isEnabled != isEnabled {
+            track.isEnabled = isEnabled
+        }
     }
 
     // MARK: Retrying

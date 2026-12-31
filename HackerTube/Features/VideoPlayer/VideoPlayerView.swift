@@ -51,7 +51,11 @@ struct VideoPlayerView: UIViewControllerRepresentable {
 
         #if os(tvOS)
         if let options = playback.options,
-           let menu = UIMenu.playbackOptions(for: options, onSelect: playback.select) {
+           let menu = UIMenu.playbackOptions(
+               for: options,
+               slidesOnly: playback.hasSlidesTrack ? Bindable(playback).showsSlidesOnly : nil,
+               onSelect: playback.select
+           ) {
             playerViewController.transportBarCustomMenuItems = [menu]
         } else {
             playerViewController.transportBarCustomMenuItems = []

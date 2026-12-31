@@ -50,7 +50,7 @@ struct TalkView: View {
             #if !os(visionOS)
             ToolbarItem {
                 if let options = viewModel.options {
-                    PlaybackOptionsMenu(options: options, onSelect: select)
+                    PlaybackOptionsMenu(options: options, slidesOnly: slidesOnly, onSelect: select)
                 }
             }
             #endif
@@ -73,6 +73,12 @@ struct TalkView: View {
     }
 
     #if !os(tvOS) && !os(visionOS)
+    /// This can only be chosen while the talk is in the player, because the API doesn't tell which files have the slides.
+    private var slidesOnly: Binding<Bool>? {
+        guard playback.currentTalk?.id == talk.id, playback.hasSlidesTrack else { return nil }
+        return Bindable(playback).showsSlidesOnly
+    }
+
     private func select(_ choice: PlaybackOptions.Choice) {
         viewModel.select(choice)
         if let options = viewModel.options {

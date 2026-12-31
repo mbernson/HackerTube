@@ -14,6 +14,8 @@ import SwiftUI
 /// Those can be switched in the player. The menu is hidden when there is nothing to choose.
 struct PlaybackOptionsMenu: View {
     let options: PlaybackOptions
+    /// Whether only the slides are shown, or `nil` if that can't be chosen.
+    var slidesOnly: Binding<Bool>?
     /// Called when the user chooses a different quality or language.
     let onSelect: (PlaybackOptions.Choice) -> Void
 
@@ -21,8 +23,12 @@ struct PlaybackOptionsMenu: View {
         let qualities = options.qualities
         let languageOptions = options.languageOptions
 
-        if qualities.count > 1 || languageOptions.count > 1 {
+        if qualities.count > 1 || languageOptions.count > 1 || slidesOnly != nil {
             Menu {
+                if let slidesOnly {
+                    Toggle("Slides only", isOn: slidesOnly)
+                }
+
                 if qualities.count > 1 {
                     PlaybackOptionPicker(
                         "Quality", value: options.selectedQuality.localizedName, selection: selectedQuality

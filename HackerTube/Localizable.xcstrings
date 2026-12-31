@@ -520,6 +520,23 @@
         }
       }
     },
+    "Slides only" : {
+      "comment" : "Option in the playback menu to show only the slides of a talk, without the speaker.",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Nur Folien"
+          }
+        },
+        "nl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Alleen slides"
+          }
+        }
+      }
+    },
     "Talk not available" : {
       "localizations" : {
         "de" : {

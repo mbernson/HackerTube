@@ -137,6 +137,75 @@ import VideoPlayback
         #expect(!playback.didFail)
     }
 
+    @Test(.timeLimit(.minutes(1))) func `Shows only the slides until another talk is loaded`() async throws {
+        let hd = try await Self.videoWithSlides(filename: "hd.mp4")
+        let sd = try await Self.videoWithSlides(filename: "sd.mp4")
+        await playback.load(talk: .example, recording: hd, autoplay: false)
+        try await wait { playback.hasSlidesTrack }
+        #expect(enabledVideoTracks == [true, false])
+
+        playback.showsSlidesOnly = true
+        #expect(enabledVideoTracks == [false, true])
+
+        // Another file of the same talk, for example in a different quality.
+        await playback.load(talk: .example, recording: sd, autoplay: false)
+        try await wait { playback.hasSlidesTrack && enabledVideoTracks == [false, true] }
+
+        let url = URL(filePath: #filePath).deletingLastPathComponent()
+            .appending(path: "TestData/event-39c3-a-post-american-enshittification-resistant-internet.json")
+        let decoder = JSONDecoder()
+        decoder.dateDecodingStrategy = .formatted(CustomISO8601DateFormatter())
+        let otherTalk = try decoder.decode(Talk.self, from: Data(contentsOf: url))
+        await playback.load(talk: otherTalk, recording: hd, autoplay: false)
+        #expect(!playback.showsSlidesOnly)
+        try await wait { playback.hasSlidesTrack && enabledVideoTracks == [true, false] }
+    }
+
+    @Test(.timeLimit(.minutes(1))) func `Recordings without a second video track have no slides`() async throws {
+        await playback.load(talk: .example, recording: try Self.silence(filename: "audio.wav"), autoplay: true)
+        try await wait { playback.isPlaying }
+        #expect(!playback.hasSlidesTrack)
+    }
+
+    private var enabledVideoTracks: [Bool] {
+        playback.player.currentItem?.tracks.filter { $0.assetTrack?.mediaType == .video }.map(\.isEnabled) ?? []
+    }
+
+    /// Creates a local video with two video tracks, of which the second is disabled.
+    static func videoWithSlides(filename: String) async throws -> Recording {
+        let url = URL.temporaryDirectory.appending(path: "\(UUID().uuidString)-\(filename)")
+        let writer = try AVAssetWriter(outputURL: url, fileType: .mp4)
+        let inputs = [true, false].map { isEnabled in
+            let input = AVAssetWriterInput(
+                mediaType: .video,
+                outputSettings: [
+                    AVVideoCodecKey: AVVideoCodecType.h264, AVVideoWidthKey: 128, AVVideoHeightKey: 128,
+                ])
+            input.marksOutputTrackAsEnabled = isEnabled
+            return input
+        }
+        let adaptors = inputs.map {
+            AVAssetWriterInputPixelBufferAdaptor(assetWriterInput: $0, sourcePixelBufferAttributes: nil)
+        }
+        inputs.forEach(writer.add)
+        #expect(writer.startWriting())
+        writer.startSession(atSourceTime: .zero)
+        var pixelBuffer: CVPixelBuffer?
+        CVPixelBufferCreate(nil, 128, 128, kCVPixelFormatType_32BGRA, nil, &pixelBuffer)
+        for second in 0..<5 {
+            for (input, adaptor) in zip(inputs, adaptors) {
+                while !input.isReadyForMoreMediaData {
+                    try await Task.sleep(for: .milliseconds(5))
+                }
+                adaptor.append(try #require(pixelBuffer), withPresentationTime: CMTime(value: CMTimeValue(second), timescale: 1))
+            }
+        }
+        inputs.forEach { $0.markAsFinished() }
+        await writer.finishWriting()
+        try #require(writer.status == .completed)
+        return recording(filename: filename, url: url)
+    }
+
     private func wait(until condition: () -> Bool) async throws {
         while !condition() {
             try await Task.sleep(for: .milliseconds(20))
