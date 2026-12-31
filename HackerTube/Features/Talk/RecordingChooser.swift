@@ -44,12 +44,38 @@ struct RecordingChooser {
         from candidates: [Recording], originalLanguage: Locale.LanguageCode?,
         preferences: PlaybackPreferences
     ) -> Choice? {
+        if let choice = chooseByLanguage(
+            from: candidates, originalLanguage: originalLanguage, preferences: preferences)
+        {
+            return choice
+        }
         // When the preferred quality isn't available, `allCases` makes this prefer any video over audio.
         for quality in [preferences.initialQuality] + RecordingQuality.allCases {
             if let choice = choose(
                 from: candidates, quality: quality, originalLanguage: originalLanguage, preferences: preferences)
             {
                 return choice
+            }
+        }
+        return nil
+    }
+
+    /// Chooses the best language in any video quality, if the user arranged the languages.
+    ///
+    /// This doesn't use more data than the user asked for, and doesn't play audio only to get a language.
+    private func chooseByLanguage(
+        from candidates: [Recording], originalLanguage: Locale.LanguageCode?, preferences: PlaybackPreferences
+    ) -> Choice? {
+        guard preferences.hasArrangedLanguages, !preferences.isDataConstrained, preferences.initialQuality != .audio
+        else { return nil }
+        let videos = candidates.filter { $0.quality != .audio }
+        guard
+            let language = preferredLanguage(
+                from: languages(in: videos), originalLanguage: originalLanguage, preferences: preferences)
+        else { return nil }
+        for quality in [preferences.initialQuality] + RecordingQuality.allCases {
+            if let recording = recording(in: videos, quality: quality, language: language) {
+                return Choice(recording: recording, language: language)
             }
         }
         return nil
