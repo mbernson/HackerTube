@@ -62,6 +62,8 @@ struct BrowseView: View {
                             }
                         }
                     }
+
+                    SettingsToolbarItem()
                 #endif
             }
             .overlay {
@@ -119,4 +121,5 @@ private struct YearPicker: View {
 #Preview {
     BrowseView(query: .popular, path: .constant([]), talks: [.example])
         .environment(ApiService())
+        .environment(AppCoordinator(playback: PlaybackController()))
 }

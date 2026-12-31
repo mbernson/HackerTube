@@ -29,11 +29,25 @@ struct ContentView: View {
             Tab("Search", systemImage: "magnifyingglass", value: AppTab.search, role: .search) {
                 SearchView(path: coordinator.path(for: .search))
             }
+
+            #if os(tvOS)
+                Tab("Settings", systemImage: "gearshape", value: AppTab.settings) {
+                    NavigationStack(path: coordinator.path(for: .settings)) {
+                        SettingsView()
+                            .appDestinations()
+                    }
+                }
+            #endif
         }
         #if os(tvOS) || os(visionOS)
             .fullScreenCover(isPresented: $coordinator.isPlayerPresented) {
                 TalkPlayerView()
                     .ignoresSafeArea()
+            }
+        #endif
+        #if !os(tvOS)
+            .sheet(isPresented: $coordinator.isSettingsPresented) {
+                SettingsSheet()
             }
         #endif
         .onOpenURL { url in
