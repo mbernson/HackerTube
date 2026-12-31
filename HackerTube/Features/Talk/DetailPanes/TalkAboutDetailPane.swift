@@ -24,12 +24,7 @@ struct TalkAboutDetailPane: View {
 
             // Description
             if let description = talk.description {
-                #if os(tvOS)
-                let shortened = true
-                #else
-                let shortened = false
-                #endif
-                TalkDescriptionView(talk: talk, description: description, shortened: shortened)
+                TalkDescriptionView(description: description)
                     .font(.body)
                     .frame(maxWidth: .infinity, alignment: .leading)
             } else {

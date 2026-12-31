@@ -117,13 +117,15 @@ private struct TalkViewDefault: View {
                 switch selectedDetailPane {
                 case .about:
                     TalkAboutDetailPane(talk: talk)
+                        .safeAreaPadding()
                 case .metadata:
                     TalkMetadataDetailPane(talk: talk, viewModel: viewModel)
+                        .safeAreaPadding()
                 case .documents:
                     TalkDocumentsDetailPane(talk: talk, documents: viewModel.documents)
+                        .safeAreaPadding()
                 }
             }
-            .safeAreaPadding()
         }
         .onChange(of: viewModel.documents.isEmpty) { _, isEmpty in
             // Another talk may not have documents, and then the pane can't be selected anymore.
@@ -190,10 +192,11 @@ private struct TalkViewTV: View {
                     // Make the buttons equally wide
                     .fixedSize(horizontal: true, vertical: false)
 
-                    VStack(alignment: .leading) {
+                    // The highlight of the focused description extends beyond its text, so keep the metadata clear of it.
+                    VStack(alignment: .leading, spacing: 24) {
                         // Description
                         if let description = talk.description {
-                            TalkDescriptionView(talk: talk, description: description, shortened: true)
+                            TalkDescriptionView(description: description)
                                 .font(.body)
                         } else {
                             Text("No description is available for this talk")
