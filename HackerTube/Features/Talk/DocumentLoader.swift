@@ -14,7 +14,7 @@ struct DocumentLoader {
     var session: URLSession = .shared
     /// The system can clear this when it needs space.
     var directory = URL.cachesDirectory.appending(path: "Documents", directoryHint: .isDirectory)
-    var retryPolicy = SubtitledAsset.defaultRetryPolicy
+    var retryPolicy = PlaybackRetryPolicy(delays: [.milliseconds(250), .seconds(1)])
 
     /// Returns the location of the downloaded file. It is only downloaded the first time.
     func load(_ document: Recording, of talk: Talk) async throws -> URL {

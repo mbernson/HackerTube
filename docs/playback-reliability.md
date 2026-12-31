@@ -30,7 +30,7 @@ The drawback of our approach is that a retry can end up at the same mirror, or a
 
 1. `PlaybackController` observes the status of the current player item.
 2. When it fails, `PlaybackRetryPolicy` decides from the error and the number of previous retries whether to try again, and after how long.
-3. After the delay, the controller replaces the item with a new one for the same URL. The metadata and artwork are reused. Subtitles are added again, because a `SubtitledAsset` keeps using the mirror that failed (see [Subtitles](subtitles.md#when-a-mirror-fails)).
+3. After the delay, the controller replaces the item with a new one for the same URL. The metadata and artwork are reused. Subtitles are added again, because a `PatchedAsset` keeps using the mirror that failed (see [Subtitles](subtitles.md#when-a-mirror-fails)).
 4. The new item seeks to where playback failed, and plays if the video was supposed to be playing.
 5. As soon as the video plays, the number of retries is reset.
 

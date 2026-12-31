@@ -13,7 +13,7 @@ import AVFoundation
 /// Unchecked, because the mutable state is only accessed on ``queue``.
 final class ResourceLoader: NSObject, AVAssetResourceLoaderDelegate, URLSessionDataDelegate, @unchecked Sendable
 {
-    let queue = DispatchQueue(label: "SubtitledAsset.ResourceLoader")
+    let queue = DispatchQueue(label: "PatchedAsset.ResourceLoader")
 
     private let url: URL
     private let replacement: Data

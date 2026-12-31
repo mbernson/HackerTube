@@ -1,5 +1,5 @@
 //
-//  SubtitledAsset.swift
+//  PatchedAsset.swift
 //  HackerTubePackages
 //
 //  Created by Mathijs Bernson on 28/12/2026.
@@ -7,10 +7,13 @@
 
 import AVFoundation
 
-/// A remote MP4 video that is streamed with subtitle tracks added to it, so they show up in the native player.
+/// A remote MP4 video that is streamed with a different header than the file on the server.
+///
+/// This adds subtitle tracks, so they show up in the native player, and repairs files that would play multiple
+/// languages at once. Videos that need neither are better played directly.
 ///
 /// The asset's header comes from memory. All other requests are passed on to the server, at an adjusted position.
-public final class SubtitledAsset: Sendable {
+public final class PatchedAsset: Sendable {
     /// A WebVTT or SubRip file to add to the video.
     public struct SubtitleFile: Sendable {
         let url: URL
@@ -29,6 +32,7 @@ public final class SubtitledAsset: Sendable {
         case unsupportedLayout
     }
 
+    /// The ``AVAsset`` that consumers of this class should use.
     public let asset: AVURLAsset
 
     /// `AVAssetResourceLoader` doesn't retain its delegate, so this object has to outlive playback.
@@ -37,6 +41,7 @@ public final class SubtitledAsset: Sendable {
     /// How to retry the requests that have to finish before playback can start. That is why there are only a few retries.
     public static let defaultRetryPolicy = PlaybackRetryPolicy(delays: [.milliseconds(250), .seconds(1)])
 
+    /// - Parameter subtitles: The files to add. If this is empty, the video is only repaired.
     public init(
         videoURL: URL, subtitles: [SubtitleFile], retryPolicy: PlaybackRetryPolicy = defaultRetryPolicy
     ) async throws {
@@ -48,11 +53,13 @@ public final class SubtitledAsset: Sendable {
         async let header = Self.loadHeader(
             of: videoURL, session: session, retryPolicy: retryPolicy)
         let tracks = await Self.loadTracks(subtitles, session: session, retryPolicy: retryPolicy)
-        guard !tracks.isEmpty else { throw LoadingError.noSubtitles }
+        guard !tracks.isEmpty || subtitles.isEmpty else { throw LoadingError.noSubtitles }
 
         let original = try await header
-        let moov = try MP4SubtitleMuxer.header(
-            byAdding: tracks, to: original.moov, at: original.moovOffset)
+        let repaired = MP4HeaderEditor.repairingTrackSelection(in: original.moov)
+        let moov =
+            subtitles.isEmpty
+            ? repaired : try MP4HeaderEditor.header(byAdding: tracks, to: repaired, at: original.moovOffset)
         let moovEnd = original.moovOffset + original.moov.count
         loader = ResourceLoader(
             // Keep using the mirror that the header came from, instead of being redirected to a random one every time.
@@ -63,7 +70,7 @@ public final class SubtitledAsset: Sendable {
         )
 
         // A scheme that AVFoundation doesn't know makes it use the resource loader.
-        guard let url = URL(string: "hackertube-subtitled://video/video.mp4") else {
+        guard let url = URL(string: "hackertube-patched://video/video.mp4") else {
             throw LoadingError.unsupportedLayout
         }
         asset = AVURLAsset(url: url)
@@ -119,7 +126,7 @@ public final class SubtitledAsset: Sendable {
             else { throw LoadingError.unexpectedResponse }
 
             var offset = 0
-            while let box = MP4SubtitleMuxer.boxHeader(in: chunk, at: offset) {
+            while let box = MP4HeaderEditor.boxHeader(in: chunk, at: offset) {
                 let end = offset + box.size
                 guard chunkStart + end <= length else { throw LoadingError.unsupportedLayout }
                 if box.type == "moov" {

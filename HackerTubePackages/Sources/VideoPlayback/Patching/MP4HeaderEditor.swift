@@ -1,5 +1,5 @@
 //
-//  MP4SubtitleMuxer.swift
+//  MP4HeaderEditor.swift
 //  HackerTubePackages
 //
 //  Created by Mathijs Bernson on 28/12/2026.
@@ -7,13 +7,18 @@
 
 import Foundation
 
-/// Adds subtitle tracks to the header (`moov` box) of an MP4 file, without touching its video and audio data.
+/// Changes the header (`moov` box) of an MP4 file, without touching its video and audio data.
 ///
-/// AVFoundation has no API for attaching an external subtitle file, and `AVMutableComposition` drops the media
-/// selection groups that the system's audio and subtitle menus are built from. A subtitle track inside the file does
-/// get the native menu, so this creates one in the same format (`tx3g`) that common tools use.
-enum MP4SubtitleMuxer {
-    enum MuxError: Error {
+/// In HackerTube, this is necessary for:
+/// 1. **Adding subtitle tracks.**
+///   AVFoundation has no API for attaching an external subtitle file, and `AVMutableComposition` drops the media
+///   selection groups that the system's audio and subtitle menus are built from. A subtitle track inside the file does
+///   get the native menu, so this creates one in the same format (`tx3g`) that common tools use.
+/// 2. **Repairing files.**
+///   Some files play multiple languages at once.
+enum MP4HeaderEditor {
+    enum EditError: Error {
+        /// Header cannot be edited because it is malformed.
         case malformedHeader
         /// None of the tracks has a cue within the duration of the video.
         case noCues
@@ -27,21 +32,21 @@ enum MP4SubtitleMuxer {
         guard let root = boxes(in: moov, 0..<moov.count).first, root.type == "moov", root.range.count == moov.count,
             let mvhd = boxes(in: moov, root.content).first(where: { $0.type == "mvhd" }),
             mvhd.content.count >= 100
-        else { throw MuxError.malformedHeader }
+        else { throw EditError.malformedHeader }
 
         let isVersion1 = moov[mvhd.content.lowerBound] == 1
-        guard !isVersion1 || mvhd.content.count >= 112 else { throw MuxError.malformedHeader }
+        guard !isVersion1 || mvhd.content.count >= 112 else { throw EditError.malformedHeader }
         let fields = mvhd.content.lowerBound
         let timescale = moov.uint32(at: fields + (isVersion1 ? 20 : 12))
         let duration = isVersion1 ? try moov.uint64(at: fields + 24) : moov.uint32(at: fields + 16)
         let nextTrackID = moov.uint32(at: mvhd.range.upperBound - 4)
-        guard timescale > 0, duration <= UInt32.max, nextTrackID < 0xffff else { throw MuxError.malformedHeader }
+        guard timescale > 0, duration <= UInt32.max, nextTrackID < 0xffff else { throw EditError.malformedHeader }
         let milliseconds = duration * 1000 / timescale
-        guard milliseconds <= UInt32.max else { throw MuxError.malformedHeader }
+        guard milliseconds <= UInt32.max else { throw EditError.malformedHeader }
 
         // Placeholder files have a message at 99:59:59 instead of subtitles.
         let tracks = tracks.filter { $0.cues.contains { $0.start < milliseconds } }
-        guard !tracks.isEmpty else { throw MuxError.noCues }
+        guard !tracks.isEmpty else { throw EditError.noCues }
 
         let samples = tracks.map { Samples(cues: $0.cues, duration: milliseconds) }
 
@@ -70,6 +75,59 @@ enum MP4SubtitleMuxer {
         result.append(makeTracks(dataOffset: moovOffset + moovSize + 8))
         result.append(mdat)
         return result
+    }
+
+    // MARK: Repairing
+
+    /// Makes the audio tracks alternatives to each other, if the header says that several of them have to be played.
+    ///
+    /// In some files, multiple audio tracks are enabled and every track has its own alternate group. AVFoundation then
+    /// plays all of those languages at once and doesn't offer them in the audio menu. The video tracks have the same
+    /// problem in these files, so they are repaired too. The size of the header doesn't change.
+    static func repairingTrackSelection(in moov: Data) -> Data {
+        var result = Data(moov)  // Rebase the indices to zero.
+        guard let root = boxes(in: result, 0..<result.count).first, root.type == "moov" else { return result }
+        let tracks = boxes(in: result, root.content).filter { $0.type == "trak" }
+            .compactMap { trackSelection(of: $0, in: result) }
+        let audio = tracks.filter { $0.mediaType == "soun" }
+        guard audio.count(where: \.isEnabled) > 1 else { return result }
+
+        // The groups only have to differ from each other, and from the group of the subtitles that are added.
+        for (tracks, group) in [(audio, 0x736f), (tracks.filter { $0.mediaType == "vide" }, 0)] {
+            let enabledIndex = tracks.firstIndex(where: \.isEnabled)
+            for (index, track) in tracks.enumerated() {
+                result[track.groupPosition] = UInt8(group >> 8)
+                result[track.groupPosition + 1] = UInt8(group & 0xff)
+                if index != enabledIndex {
+                    result[track.flagsPosition] &= ~1
+                }
+            }
+        }
+        return result
+    }
+
+    private struct TrackSelection {
+        let mediaType: String
+        let isEnabled: Bool
+        /// The position of the byte that has the "enabled" flag.
+        let flagsPosition: Int
+        /// The position of the 16-bit alternate group.
+        let groupPosition: Int
+    }
+
+    private static func trackSelection(of track: Box, in data: Data) -> TrackSelection? {
+        let children = boxes(in: data, track.content)
+        guard let tkhd = children.first(where: { $0.type == "tkhd" })?.content, !tkhd.isEmpty,
+            let mdia = children.first(where: { $0.type == "mdia" }),
+            let hdlr = boxes(in: data, mdia.content).first(where: { $0.type == "hdlr" })?.content, hdlr.count >= 12
+        else { return nil }
+        // The times are 64-bit in version 1.
+        let groupPosition = tkhd.lowerBound + (data[tkhd.lowerBound] == 1 ? 46 : 34)
+        guard groupPosition + 2 <= tkhd.upperBound else { return nil }
+        let flagsPosition = tkhd.lowerBound + 3
+        return TrackSelection(
+            mediaType: String(decoding: data[hdlr.lowerBound + 8..<hdlr.lowerBound + 12], as: UTF8.self),
+            isEnabled: data[flagsPosition] & 1 == 1, flagsPosition: flagsPosition, groupPosition: groupPosition)
     }
 
     // MARK: Reading
@@ -119,15 +177,15 @@ enum MP4SubtitleMuxer {
                 try shiftChunkOffsets(in: &data, box.content, by: shift, from: start)
             case "stco", "co64":
                 let entrySize = box.type == "stco" ? 4 : 8
-                guard box.content.count >= 8 else { throw MuxError.malformedHeader }
+                guard box.content.count >= 8 else { throw EditError.malformedHeader }
                 let count = data.uint32(at: box.content.lowerBound + 4)
-                guard count <= (box.content.count - 8) / entrySize else { throw MuxError.malformedHeader }
+                guard count <= (box.content.count - 8) / entrySize else { throw EditError.malformedHeader }
                 for index in 0..<count {
                     let position = box.content.lowerBound + 8 + index * entrySize
                     if entrySize == 4 {
                         var offset = data.uint32(at: position)
                         if offset >= start { offset += shift }
-                        guard offset <= UInt32.max else { throw MuxError.malformedHeader }
+                        guard offset <= UInt32.max else { throw EditError.malformedHeader }
                         data.setUInt32(offset, at: position)
                     } else {
                         var offset = try data.uint64(at: position)
@@ -262,7 +320,7 @@ private extension Data {
     func uint64(at offset: Int) throws -> Int {
         let high = uint32(at: offset)
         // Also leaves room for adding to the value without overflowing.
-        guard high < 0x1000_0000 else { throw MP4SubtitleMuxer.MuxError.malformedHeader }
+        guard high < 0x1000_0000 else { throw MP4HeaderEditor.EditError.malformedHeader }
         return high << 32 | uint32(at: offset + 4)
     }
 
