@@ -113,6 +113,48 @@ struct RecordingChooserTests {
         #expect(choose(recordings)?.recording.filename == "hd")
     }
 
+    @Test(arguments: [
+        // German is only available in SD, French only as audio.
+        (["de", "en"], RecordingQuality.hd, false, "sd-deu", "de"),
+        (["en", "de"], .hd, false, "hd-eng", "en"),
+        (["en", "de"], .sd, false, "sd-eng", "en"),
+        (["fr", "de"], .hd, false, "sd-deu", "de"),
+        (["fr"], .hd, false, "hd-eng", "en"),
+        ([], .hd, false, "hd-eng", "en"),
+        // Spanish is only available in HD, which isn't used to get a language when data is limited.
+        (["es", "de"], .sd, false, "hd-spa", "es"),
+        (["es", "de"], .hd, true, "sd-deu", "de"),
+    ] as [([Locale.LanguageCode], RecordingQuality, Bool, String, Locale.LanguageCode)])
+    func `Arranged languages are more important than quality`(
+        arranged: [Locale.LanguageCode], quality: RecordingQuality, isDataConstrained: Bool, filename: String,
+        language: Locale.LanguageCode
+    ) {
+        let recordings: [Recording] = [
+            .make(mimeType: "audio/mpeg", language: "fra", filename: "audio-fra"),
+            .make(mimeType: "video/mp4", language: "eng", filename: "sd-eng"),
+            .make(mimeType: "video/mp4", language: "deu", filename: "sd-deu"),
+            .make(mimeType: "video/mp4", isHighQuality: true, language: "eng", filename: "hd-eng"),
+            .make(mimeType: "video/mp4", isHighQuality: true, language: "spa", filename: "hd-spa"),
+        ]
+        let choice = choose(
+            recordings,
+            preferences: PlaybackPreferences(
+                quality: quality, chosenLanguages: arranged, hasArrangedLanguages: true,
+                isDataConstrained: isDataConstrained))
+        #expect(choice?.recording.filename == filename)
+        #expect(choice?.language == language)
+    }
+
+    @Test func `Arranged languages are used when there is only audio`() {
+        let choice = choose(
+            [
+                .make(mimeType: "audio/mpeg", language: "eng", filename: "eng"),
+                .make(mimeType: "audio/mpeg", language: "deu", filename: "deu"),
+            ],
+            preferences: PlaybackPreferences(chosenLanguages: ["de"], hasArrangedLanguages: true))
+        #expect(choice?.recording.filename == "deu")
+    }
+
     // MARK: Language
 
     @Test(arguments: [

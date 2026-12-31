@@ -13,8 +13,11 @@ struct PlaybackPreferences: Equatable {
     var quality: RecordingQuality = .hd
     /// The languages that the user chose in the app, most preferred first.
     var chosenLanguages: [Locale.LanguageCode] = []
-    /// The languages from the system settings, most preferred first.
+    /// The languages from the system settings, most preferred first. This is empty when the user arranged the languages in
+    /// the app's settings, because those replace the system's.
     var deviceLanguages: [Locale.LanguageCode] = []
+    /// Whether the user arranged the languages in the app's settings. Their order is then more important than the quality.
+    var hasArrangedLanguages = false
     /// Whether the user has asked to use less data, by turning on low data mode in the app's settings, or Low Data Mode
     /// for the current network.
     var isDataConstrained = false
@@ -37,8 +40,10 @@ extension PlaybackPreferences {
     }
 
     init(userDefaults: UserDefaults, deviceLanguages: [Locale.LanguageCode], isDataConstrained: Bool) {
+        let arrangedLanguages = userDefaults.stringArray(forKey: UserDefaultsKey.arrangedLanguages.rawValue)
         self.init(
-            deviceLanguages: deviceLanguages,
+            deviceLanguages: arrangedLanguages == nil ? deviceLanguages : [],
+            hasArrangedLanguages: arrangedLanguages != nil,
             isDataConstrained: isDataConstrained || userDefaults.lowDataModeEnabled
         )
         if let quality = userDefaults.string(forKey: UserDefaultsKey.preferredQuality.rawValue)
@@ -46,8 +51,9 @@ extension PlaybackPreferences {
         {
             self.quality = quality
         }
-        chosenLanguages = (userDefaults.stringArray(forKey: UserDefaultsKey.preferredLanguages.rawValue) ?? [])
-            .map { Locale.LanguageCode($0) }
+        let chosenLanguages =
+            arrangedLanguages ?? userDefaults.stringArray(forKey: UserDefaultsKey.preferredLanguages.rawValue) ?? []
+        self.chosenLanguages = chosenLanguages.map { Locale.LanguageCode($0) }
     }
 
     /// Remembers a choice that the user made, for the next talks.
@@ -66,7 +72,27 @@ extension PlaybackPreferences {
     }
 
     /// Remembers the language that the user chose, for the next talks.
+    ///
+    /// If the user arranged the languages in the settings, this one is moved to the top and the others are kept.
     static func saveChosenLanguage(_ language: Locale.LanguageCode, in userDefaults: UserDefaults) {
-        userDefaults.set([language.identifier], forKey: UserDefaultsKey.preferredLanguages.rawValue)
+        if let arranged = userDefaults.stringArray(forKey: UserDefaultsKey.arrangedLanguages.rawValue) {
+            userDefaults.set(
+                [language.identifier] + arranged.filter { $0 != language.identifier },
+                forKey: UserDefaultsKey.arrangedLanguages.rawValue)
+        } else {
+            userDefaults.set([language.identifier], forKey: UserDefaultsKey.preferredLanguages.rawValue)
+        }
+    }
+
+    /// Chooses the subtitles to show, when the system shows subtitles.
+    /// - Parameter chosen: The language that the user chose for this talk, if any.
+    /// - Returns: `nil` to leave the choice to the system.
+    static func subtitleLanguage(
+        from available: [Locale.LanguageCode], chosen: Locale.LanguageCode?, in userDefaults: UserDefaults
+    ) -> Locale.LanguageCode? {
+        guard let arranged = userDefaults.stringArray(forKey: UserDefaultsKey.arrangedLanguages.rawValue)
+        else { return nil }
+        return ([chosen].compactMap(\.self) + arranged.map { Locale.LanguageCode($0) })
+            .first(where: available.contains)
     }
 }

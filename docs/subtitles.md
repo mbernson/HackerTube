@@ -33,6 +33,14 @@ If any of steps 1 to 4 fails, the original URL is played without subtitles. The 
 
 This matches `_player_video.haml` in [voctoweb](https://github.com/voc/voctoweb). In addition, files without any cue within the duration of the video are left out. Some placeholders have another state than `todo`, but they do have their message at `99:59:59`.
 
+### Which language is shown
+
+The system decides whether subtitles are shown, and in which language. If the user arranged the languages in the app's settings, `PlaybackController` switches to the first of those that is available, but only when the system already shows subtitles.
+
+It selects the option once the video is ready, instead of using `setMediaSelectionCriteria`. On tvOS 27.2 with the default caption settings, setting criteria for subtitles made the system turn them on, even when the audio was in the user's first language.
+
+When subtitles are off, the system still selects an option, which has only forced subtitles.
+
 ### Changing the header
 
 An MP4 file consists of boxes. The `moov` box describes the tracks, and the `mdat` box contains the actual video and audio data:

@@ -14,15 +14,30 @@ struct SettingsView: View {
 
     @AppStorage(UserDefaultsKey.playbackRate.rawValue)
     var playbackRate: Double = 1.0
+    @State private var languagePreferences = LanguagePreferences()
+
     let playbackRates: [Double] = AVPlaybackSpeed.systemDefaultSpeeds.map(\.rate).map(Double.init)
 
     var body: some View {
         List {
             Section("Playback") {
-                Picker("Playback speed", selection: $playbackRate) {
-                    ForEach(playbackRates, id: \.self) { playbackRate in
-                        Text("\(playbackRate, format: .number) ×", comment: "Playback rate").tag(playbackRate)
+                #if os(tvOS)
+                    // The segmented picker on tvOS doesn't show its label.
+                    LabeledContent("Playback speed") {
+                        playbackRatePicker
                     }
+                #else
+                    playbackRatePicker
+                #endif
+
+                NavigationLink {
+                    LanguageSettingsView(preferences: languagePreferences)
+                } label: {
+                    LabeledContent(
+                        "Languages",
+                        value: languagePreferences.languages.map(\.localizedName).joined(separator: ", ")
+                    )
+                    .lineLimit(1)
                 }
             }
 
@@ -35,6 +50,17 @@ struct SettingsView: View {
             }
         }
         .navigationTitle("Settings")
+        .onAppear {
+            languagePreferences.reload()
+        }
+    }
+
+    private var playbackRatePicker: some View {
+        Picker("Playback speed", selection: $playbackRate) {
+            ForEach(playbackRates, id: \.self) { playbackRate in
+                Text("\(playbackRate, format: .number) ×", comment: "Playback rate").tag(playbackRate)
+            }
+        }
     }
 }
 

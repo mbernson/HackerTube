@@ -80,6 +80,10 @@ final class PlaybackController {
     @ObservationIgnored
     private var mediaSelectionObserver: (any NSObjectProtocol)?
 
+    /// The subtitle language that was selected explicitly for the current talk, to keep it when the talk is loaded again.
+    @ObservationIgnored
+    private var subtitleLanguage: Locale.LanguageCode?
+
     @ObservationIgnored
     private let retryPolicy: PlaybackRetryPolicy
 
@@ -138,6 +142,7 @@ final class PlaybackController {
         ) { [weak self] _ in
             Task { @MainActor [weak self] in
                 await self?.updateCurrentLanguage()
+                await self?.updateSubtitleLanguage()
             }
         }
     }
@@ -223,6 +228,7 @@ final class PlaybackController {
         self.preparationID = preparationID
         if talk.id != currentTalk?.id {
             startPosition = nil
+            subtitleLanguage = nil
         }
         if talk.id != options?.talk.id {
             options = nil
@@ -287,9 +293,13 @@ final class PlaybackController {
         let playerItem = AVPlayerItem(asset: asset, automaticallyLoadedAssetKeys: [.commonMetadata])
         playerItem.externalMetadata = metadata
         itemStatusObserver = playerItem.observe(\.status, options: [.new]) { [weak self] item, _ in
-            guard item.status == .failed else { return }
+            let status = item.status
             Task { @MainActor [weak self] in
-                self?.itemDidFail(item)
+                switch status {
+                case .readyToPlay: await self?.selectPreferredSubtitles(for: item)
+                case .failed: self?.itemDidFail(item)
+                default: break
+                }
             }
         }
         player.replaceCurrentItem(with: playerItem)
@@ -475,6 +485,36 @@ final class PlaybackController {
         options?.selectedLanguage = language
     }
 
+    // MARK: Subtitles
+
+    /// Switches to subtitles in the languages that the user arranged in the settings, if subtitles are shown.
+    ///
+    /// The system decides whether they are. This can't be done with `setMediaSelectionCriteria`, like for the audio,
+    /// because having criteria for subtitles makes the system show them to users who didn't turn them on.
+    private func selectPreferredSubtitles(for item: AVPlayerItem) async {
+        guard let group = try? await item.asset.loadMediaSelectionGroup(for: .legible), item === player.currentItem,
+            let selected = item.currentMediaSelection.selectedMediaOption(in: group), selected.isFullSubtitles
+        else { return }
+        let options = group.options.filter(\.isFullSubtitles)
+        let language = PlaybackPreferences.subtitleLanguage(
+            from: options.compactMap(\.languageCode), chosen: subtitleLanguage, in: .standard)
+        guard let language, language != selected.languageCode,
+            let option = options.first(where: { $0.languageCode == language })
+        else { return }
+        logger.info("Subtitle language: \(language.identifier, privacy: .public)")
+        item.select(option, in: group)
+    }
+
+    /// Updates the subtitle language after it was changed in the player's own menu.
+    private func updateSubtitleLanguage() async {
+        guard preparationID == nil, let item = player.currentItem,
+            let group = try? await item.asset.loadMediaSelectionGroup(for: .legible), item === player.currentItem,
+            !item.currentMediaSelection.mediaSelectionCriteriaCanBeAppliedAutomatically(to: group),
+            let selected = item.currentMediaSelection.selectedMediaOption(in: group), selected.isFullSubtitles
+        else { return }
+        subtitleLanguage = selected.languageCode
+    }
+
     // MARK: Picture in Picture
 
     func pictureInPictureWillStart(in playerViewController: AVPlayerViewController) {
@@ -504,5 +544,16 @@ final class PlaybackController {
     func restoreUserInterface() async {
         guard let currentTalk, let currentRecording else { return }
         await onRestoreUserInterface?(currentTalk, currentRecording)
+    }
+}
+
+extension AVMediaSelectionOption {
+    fileprivate var languageCode: Locale.LanguageCode? {
+        locale?.language.languageCode
+    }
+
+    /// Whether these are normal subtitles. When subtitles are off, the system selects an option with only the forced ones.
+    fileprivate var isFullSubtitles: Bool {
+        !hasMediaCharacteristic(.containsOnlyForcedSubtitles)
     }
 }

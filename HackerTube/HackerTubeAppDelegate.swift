@@ -23,6 +23,7 @@ class HackerTubeAppDelegate: NSObject, UIApplicationDelegate {
         UserDefaults.standard.register(defaults: [
             UserDefaultsKey.playbackRate.rawValue : 1.0 as Float,
             UserDefaultsKey.lowDataModeEnabled.rawValue : false,
+            UserDefaultsKey.preferredQuality.rawValue : RecordingQuality.hd.rawValue,
         ])
     }
 
