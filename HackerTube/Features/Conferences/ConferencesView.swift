@@ -35,6 +35,9 @@ struct ConferencesView: View {
             #if !os(tvOS)
                 .searchable(text: $filterQuery)
                 .navigationTitle("Conferences")
+                .toolbar {
+                    SettingsToolbarItem()
+                }
             #endif
             .task {
                 isLoading = true
@@ -71,4 +74,5 @@ struct ConferencesView: View {
 #Preview {
     ConferencesView(path: .constant([]))
         .environment(ApiService())
+        .environment(AppCoordinator(playback: PlaybackController()))
 }

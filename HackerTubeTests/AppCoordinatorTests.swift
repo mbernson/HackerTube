@@ -84,6 +84,22 @@ import Testing
         #expect(coordinator.isPlayerPresented == false)
     }
 
+    @Test func `Deep link dismisses the settings`() {
+        coordinator.isSettingsPresented = true
+
+        coordinator.open(.talk(id: otherID, action: .open))
+
+        #expect(coordinator.isSettingsPresented == false)
+    }
+
+    @Test func `Restore dismisses the settings`() async {
+        coordinator.isSettingsPresented = true
+
+        await coordinator.restore(talk: .example, recording: .example)
+
+        #expect(coordinator.isSettingsPresented == false)
+    }
+
     @Test func `Restore pushes the playing talk`() async {
         coordinator.push(.conference(.example))
 

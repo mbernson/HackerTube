@@ -163,6 +163,18 @@ import UIKit
         #expect(makeViewModel(languages: ["en"]).options?.selectedQuality == .hd)
     }
 
+    @Test func `Low data mode setting starts in SD and doesn't change the remembered quality`() {
+        userDefaults.lowDataModeEnabled = true
+        let constrained = makeViewModel(languages: ["en"])
+        #expect(constrained.options?.selectedQuality == .sd)
+        constrained.select(.quality(.hd))
+        #expect(constrained.options?.selectedQuality == .hd)
+        constrained.select(.quality(.sd))
+
+        userDefaults.lowDataModeEnabled = false
+        #expect(makeViewModel(languages: ["en"]).options?.selectedQuality == .hd)
+    }
+
     @Test func `Aspect ratio stays the same for SD and audio`() {
         let viewModel = makeViewModel(languages: ["en"], recordings: [
             .make(mimeType: "audio/mpeg", filename: "audio", width: 0, height: 0),
