@@ -365,7 +365,18 @@ final class PlaybackController {
         }
     }
 
-    /// Adds subtitles to the recording or repairs it if needed, and otherwise plays it as it is.
+    /// Whether to change the order of the video and audio data.
+    ///
+    /// Without this, the sound stops after a while when an Apple TV plays it on HomePods.
+    private var groupsChunks: Bool {
+        #if os(tvOS)
+        true
+        #else
+        false
+        #endif
+    }
+
+    /// Adds subtitles to the recording or changes its header if needed, and otherwise plays it as it is.
     private func loadSource(recording: Recording, talk: Talk) async -> PlaybackSource {
         // This repairs the recording as well.
         if let patchedAsset = await loadSubtitledAsset(recording: recording, talk: talk) {
@@ -375,14 +386,19 @@ final class PlaybackController {
             url: recording.recordingURL,
             options: [AVURLAssetOverrideMIMETypeKey: recording.mimeType]
         )
-        guard recording.mimeType == "video/mp4", recording.languages.count > 1 else {
+        guard recording.mimeType == "video/mp4", groupsChunks || recording.languages.count > 1 else {
             return PlaybackSource(asset: asset)
         }
         do {
-            if try await needsRepair(asset) {
-                logger.notice("Repairing the audio tracks of \(recording.filename, privacy: .public)")
-                let repaired = try await PatchedAsset(videoURL: recording.recordingURL, subtitles: [])
-                return PlaybackSource(asset: repaired.asset, patchedAsset: repaired)
+            var needsPatch = groupsChunks
+            if !needsPatch {
+                needsPatch = try await needsRepair(asset)
+            }
+            if needsPatch {
+                logger.notice("Changing the header of \(recording.filename, privacy: .public)")
+                let patchedAsset = try await PatchedAsset(
+                    videoURL: recording.recordingURL, subtitles: [], groupsChunks: groupsChunks)
+                return PlaybackSource(asset: patchedAsset.asset, patchedAsset: patchedAsset)
             }
         } catch {
             // If the mirror failed, the player item fails as well, and is retried.
@@ -414,7 +430,8 @@ final class PlaybackController {
                 .filter { $0.isSubtitle && !($0.mimeType == "text/vtt" && $0.state == "todo") }
                 .map { PatchedAsset.SubtitleFile(url: $0.recordingURL, language: $0.language) }
             guard !subtitles.isEmpty else { return nil }
-            return try await PatchedAsset(videoURL: recording.recordingURL, subtitles: subtitles)
+            return try await PatchedAsset(
+                videoURL: recording.recordingURL, subtitles: subtitles, groupsChunks: groupsChunks)
         } catch {
             logger.warning("Playing without subtitles: \(error)")
             return nil

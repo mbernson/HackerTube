@@ -86,3 +86,18 @@ I started the same talk six times in the iOS simulator on 21 December 2026. Two 
 | [`PlaybackControllerTests.swift`](../HackerTubeTests/PlaybackControllerTests.swift) | Tests for giving up and loading again |
 
 Retries are logged by `PlaybackController`. Filter the console on "Retry" or "Giving up" to see them.
+
+## Sound that stops on HomePods
+
+On an Apple TV with HomePods as its audio output, the sound of a talk stopped after a few minutes, while the video continued. Pausing and playing again, or seeking, brought it back. The player doesn't report anything when this happens: its status stays "playing", and there is no stall, error or route change. So the app can't detect it.
+
+Others describe the same problem [on Apple's developer forum](https://developer.apple.com/forums/thread/866788) and [in Kivo](https://github.com/kivodev/kivo/issues/374). According to the forum post, it depends on how the file alternates between video and audio. The recordings that were affected here alternate every few hundredths of a second. The underlying cause is unknown.
+
+On tvOS, `MediaLayout` therefore puts the data in a different order, with half a second of every track at a time:
+
+1. It calculates new positions for all chunks, and writes those to the header that `PatchedAsset` already serves from memory.
+2. `ResourceLoader` requests the original data from the server, and puts it in the new order while it is being loaded.
+
+The video and audio data itself doesn't change. If a file can't be reordered, for example because its header is malformed, it is played as it is.
+
+The drawback is that all videos on tvOS are now streamed through our own resource loader.

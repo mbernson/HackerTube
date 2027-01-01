@@ -22,20 +22,29 @@ final class ResourceLoader: NSObject, AVAssetResourceLoaderDelegate, URLSessionD
     /// How far everything after the replacement has moved.
     private let shift: Int
     private let length: Int
+    /// The new order of the media data, if it has to be changed.
+    private let layout: MediaLayout?
 
     private struct Request {
         let loadingRequest: AVAssetResourceLoadingRequest
         let task: URLSessionDataTask
         /// The part to continue with when the task is done.
         let remaining: Range<Int>
+        /// Puts the data in a different order, if needed.
+        var reader: MediaLayout.Reader?
     }
 
     private var requests: [Int: Request] = [:]
     private var session: URLSession?
 
-    init(url: URL, originalLength: Int, replacing range: Range<Int>, with replacement: Data) {
+    /// - Parameter layout: The order that the header expects the media data in, with positions in the original file.
+    init(
+        url: URL, originalLength: Int, replacing range: Range<Int>, with replacement: Data,
+        layout: MediaLayout? = nil
+    ) {
         self.url = url
         self.replacement = replacement
+        self.layout = layout
         replacementRange = range.lowerBound..<range.lowerBound + replacement.count
         shift = replacement.count - range.count
         length = originalLength + shift
@@ -73,12 +82,24 @@ final class ResourceLoader: NSObject, AVAssetResourceLoaderDelegate, URLSessionD
         }
 
         let isBeforeReplacement = range.lowerBound < replacementRange.lowerBound
-        let end = isBeforeReplacement ? min(range.upperBound, replacementRange.lowerBound) : range.upperBound
+        var end = isBeforeReplacement ? min(range.upperBound, replacementRange.lowerBound) : range.upperBound
         let shift = isBeforeReplacement ? 0 : shift
-        let task = session.dataTask(
-            with: URLRequest(url: url, byteRange: range.lowerBound - shift..<end - shift))
+        var source = range.lowerBound - shift..<end - shift
+        var reader: MediaLayout.Reader?
+        if let layout, source.overlaps(layout.range) {
+            // The data around the reordered part is loaded separately.
+            let isInside = layout.range.contains(source.lowerBound)
+            source = source.lowerBound..<min(
+                source.upperBound, isInside ? layout.range.upperBound : layout.range.lowerBound)
+            end = source.upperBound + shift
+            if isInside {
+                reader = MediaLayout.Reader(layout: layout, range: source)
+                source = layout.sourceRange(for: source)
+            }
+        }
+        let task = session.dataTask(with: URLRequest(url: url, byteRange: source))
         requests[task.taskIdentifier] = Request(
-            loadingRequest: loadingRequest, task: task, remaining: end..<range.upperBound)
+            loadingRequest: loadingRequest, task: task, remaining: end..<range.upperBound, reader: reader)
         task.resume()
     }
 
@@ -132,6 +153,8 @@ final class ResourceLoader: NSObject, AVAssetResourceLoaderDelegate, URLSessionD
     }
 
     func urlSession(_ session: URLSession, dataTask: URLSessionDataTask, didReceive data: Data) {
+        let data = requests[dataTask.taskIdentifier]?.reader?.append(data) ?? data
+        guard !data.isEmpty else { return }
         requests[dataTask.taskIdentifier]?.loadingRequest.dataRequest?.respond(with: data)
     }
 
@@ -139,6 +162,8 @@ final class ResourceLoader: NSObject, AVAssetResourceLoaderDelegate, URLSessionD
         guard let request = requests.removeValue(forKey: task.taskIdentifier) else { return }
         if let error {
             request.loadingRequest.finishLoading(with: error)
+        } else if let reader = request.reader, !reader.isFinished {
+            request.loadingRequest.finishLoading(with: URLError(.networkConnectionLost))
         } else {
             load(request.remaining, for: request.loadingRequest)
         }
