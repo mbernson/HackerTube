@@ -17,7 +17,7 @@ A talk on media.ccc.de has many recordings: HD and SD videos, audio files, sever
 
 Most translations are live interpretations. That is why someone who understands the original gets to hear that, even if another language is higher on their list.
 
-`language` can have multiple parts, like `deu-eng-fra`. It is what the API claims, the file may have fewer audio tracks.
+`language` can have multiple parts, like `deu-eng-fra`. It is what the API claims, the file may have fewer audio tracks. A few files play several of their languages at once, which the app [repairs](subtitles.md#repairing-the-audio-tracks).
 
 ## The playback options menu
 

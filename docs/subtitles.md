@@ -16,10 +16,10 @@ A subtitle track inside the MP4 file has neither problem. The published files do
 ## How it works
 
 1. `PlaybackController` fetches the talk's recordings and selects the subtitles, using the same rule as the website (see [Which files are shown](#which-files-are-shown)).
-2. `SubtitledAsset` downloads the subtitle files and the header of the MP4 file (the `moov` box).
+2. `PatchedAsset` downloads the subtitle files and the header of the MP4 file (the `moov` box).
 3. `SubtitleParser` converts each subtitle file to a list of cues with a start time, end time and plain text. Styling and positioning are dropped.
-4. `MP4SubtitleMuxer` creates a new header that includes the subtitle tracks.
-5. The player gets an `AVURLAsset` with a custom URL scheme (`hackertube-subtitled://`). AVFoundation doesn't know this scheme, so it asks our `AVAssetResourceLoaderDelegate` for the data.
+4. `MP4HeaderEditor` creates a new header that includes the subtitle tracks.
+5. The player gets an `AVURLAsset` with a custom URL scheme (`hackertube-patched://`). AVFoundation doesn't know this scheme, so it asks our `AVAssetResourceLoaderDelegate` for the data.
 
 If any of steps 1 to 4 fails, the original URL is played without subtitles. The reason is logged by `PlaybackController`.
 
@@ -49,20 +49,31 @@ Subtitled:  ftyp | moov + subtitle tracks | mdat (subtitles) | mdat (video, audi
 - In a few files the header comes after the media data. It is replaced in the same way, but then the media data doesn't move.
 - Otherwise, the video and audio data moves back by the number of bytes that were added. The header refers to that data by its position in the file, so all chunk offsets (`stco` and `co64`) are increased by the same amount.
 
+### Repairing the audio tracks
+
+A few files play multiple languages at once, and offer only one of them in the audio menu ([issue 41](https://github.com/mbernson/HackerTube/issues/41)). An example is `ccctube://talk/958d3055-3929-56b8-b71c-25b3a64f1902/play`. In the header of these files, more than one audio track is enabled, and every track has its own alternate group. We found three of them among 133 files with multiple languages from 39C3, and none among 145 from 38C3.
+
+`MP4HeaderEditor` repairs this by giving the audio tracks a shared alternate group and enabling only the first one. It does the same for the video tracks, because AVFoundation shows the wrong one in these files.
+
+- When subtitles are added, the header is repaired as well.
+- Otherwise, `PlaybackController` checks MP4 files that have multiple languages according to the API. It asks AVFoundation how many audio tracks are enabled, which only needs the header. If the file is fine, the same asset is played, so its header isn't loaded twice.
+- A file that has to be repaired is streamed by `PatchedAsset` without adding subtitles. It starts later, because the header is loaded again.
+- If the check or the repair fails, the original file is played.
+
 ### Streaming
 
 The resource loader answers requests for the replaced part of the file from memory. For everything else, it makes a range request to the server, with the position corrected for the added bytes. The video and audio data is passed on unchanged and is not stored.
 
 The CDN redirects to a mirror. The mirror that served the header is used for the rest of the video as well.
 
-`AVAssetResourceLoader` doesn't retain its delegate, so `PlaybackController` holds on to the `SubtitledAsset` during playback.
+`AVAssetResourceLoader` doesn't retain its delegate, so `PlaybackController` holds on to the `PatchedAsset` during playback.
 
 ### When a mirror fails
 
 Some mirrors fail at times, or don't have all files (see [Playback reliability](playback-reliability.md)). There are two levels of retries, which both use `PlaybackRetryPolicy`:
 
-- **Before playback**, `SubtitledAsset` requests the header and the subtitle files again, up to two times. If the header or all subtitle files still fail, the video plays without subtitles.
-- **When the player item fails**, `PlaybackController` creates a new `SubtitledAsset`. The old one can't be used again, because it would keep using the broken mirror.
+- **Before playback**, `PatchedAsset` requests the header and the subtitle files again, up to two times. If the header or all subtitle files still fail, the video plays without subtitles.
+- **When the player item fails**, `PlaybackController` creates a new `PatchedAsset`. The old one can't be used again, because it would keep using the broken mirror.
 
 ## Formats in the wild
 
@@ -89,11 +100,11 @@ On 28 December 2026 we sampled 26,700 of the 106,757 recordings in the API. 566 
 | File | Purpose |
 | --- | --- |
 | [`PlaybackController.swift`](../HackerTube/Playback/PlaybackController.swift) | Decides whether to add subtitles |
-| [`SubtitledAsset.swift`](../HackerTubePackages/Sources/VideoPlayback/Subtitles/SubtitledAsset.swift) | Downloads the parts and streams the result |
-| [`MP4SubtitleMuxer.swift`](../HackerTubePackages/Sources/VideoPlayback/Subtitles/MP4SubtitleMuxer.swift) | Adds subtitle tracks to the MP4 header |
+| [`PatchedAsset.swift`](../HackerTubePackages/Sources/VideoPlayback/Patching/PatchedAsset.swift) | Downloads the parts and streams the result, and checks whether a file needs repair |
+| [`MP4HeaderEditor.swift`](../HackerTubePackages/Sources/VideoPlayback/Patching/MP4HeaderEditor.swift) | Adds subtitle tracks to the MP4 header and repairs it |
 | [`SubtitleParser.swift`](../HackerTubePackages/Sources/VideoPlayback/Subtitles/SubtitleParser.swift) | Parses SubRip and WebVTT files |
 | [`SubtitleTrack.swift`](../HackerTubePackages/Sources/VideoPlayback/Subtitles/SubtitleTrack.swift) | The parsed subtitles |
 | [`SubtitleTests.swift`](../HackerTubePackages/Tests/VideoPlaybackTests/SubtitleTests.swift) | Tests for the parser |
-| [`MP4SubtitleMuxerTests.swift`](../HackerTubePackages/Tests/VideoPlaybackTests/MP4SubtitleMuxerTests.swift) | Tests for the muxer |
+| [`MP4HeaderEditorTests.swift`](../HackerTubePackages/Tests/VideoPlaybackTests/MP4HeaderEditorTests.swift) | Tests for changing the header |
 
 To try it, open a talk that has subtitles, such as `ccctube://talk/67fc59ed-a487-5e7c-97bf-1a508a460e10/play`, and turn them on in the player's ••• menu.
