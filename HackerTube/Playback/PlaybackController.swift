@@ -113,6 +113,14 @@ final class PlaybackController {
     @ObservationIgnored
     private var rateObserver: (any NSObjectProtocol)?
 
+    /// The audio track that the item started with, if it was replaced because of a switch to that track.
+    @ObservationIgnored
+    private var reloadedTrack: AVMediaSelectionOption?
+
+    /// Until when changes of the audio track are a result of replacing the item.
+    @ObservationIgnored
+    private var ignoresTrackChangesUntil = Date.distantPast
+
     /// What to put in the player for a recording.
     private struct PlaybackSource {
         let asset: AVURLAsset
@@ -142,10 +150,9 @@ final class PlaybackController {
         }
         mediaSelectionObserver = NotificationCenter.default.addObserver(
             forName: AVPlayerItem.mediaSelectionDidChangeNotification, object: nil, queue: .main
-        ) { [weak self] _ in
-            Task { @MainActor [weak self] in
-                await self?.updateCurrentLanguage()
-            }
+        ) { [weak self] notification in
+            let item = notification.object as? AVPlayerItem
+            MainActor.assumeIsolated { self?.audioTrackDidChange(in: item) }
         }
     }
 
@@ -275,6 +282,7 @@ final class PlaybackController {
             }
         }
 
+        reloadedTrack = nil
         replaceCurrentItem(with: source, metadata: metadata)
         playerItemTalkID = talk.id
         logger.info(
@@ -296,6 +304,59 @@ final class PlaybackController {
         }
         player.replaceCurrentItem(with: playerItem)
         patchedAsset = source.patchedAsset
+    }
+
+    // MARK: Switching audio tracks
+
+    private func audioTrackDidChange(in item: AVPlayerItem?) {
+        guard ignoresTrackChangesUntil < .now else { return }
+        // The player may go back to the start right after this.
+        let position = player.currentTime()
+        Task {
+            await updateCurrentLanguage()
+            if let item, item === player.currentItem, playsOverAirPlay, position.seconds > 1 {
+                await reload(item, at: position)
+            }
+        }
+    }
+
+    /// Whether the sound is sent to other devices, like HomePods.
+    private var playsOverAirPlay: Bool {
+        #if os(tvOS)
+            AVAudioSession.sharedInstance().currentRoute.outputs.contains { $0.portType == .airPlay }
+        #else
+            false
+        #endif
+    }
+
+    /// Replaces the item with one that plays the selected audio track from the start.
+    ///
+    /// When an item switches tracks while an Apple TV plays on HomePods, it goes back to an earlier position, and its
+    /// sound continues after pausing. See `docs/playback-reliability.md`.
+    private func reload(_ item: AVPlayerItem, at position: CMTime) async {
+        guard let asset = item.asset as? AVURLAsset,
+            let group = try? await asset.loadMediaSelectionGroup(for: .audible),
+            let track = item.currentMediaSelection.selectedMediaOption(in: group), track != reloadedTrack,
+            item === player.currentItem, preparationID == nil, ignoresTrackChangesUntil < .now
+        else { return }
+        logger.notice("Loading the item again, because its audio track changed")
+        reloadedTrack = track
+        ignoresTrackChangesUntil = .distantFuture
+        defer { ignoresTrackChangesUntil = .now + 2 }
+
+        let wasPlaying = player.timeControlStatus != .paused
+        player.pause()
+        // Without this, the new item can start with a different track.
+        preferLanguage(track.locale?.language.languageCode)
+        startPosition = position.seconds
+        replaceCurrentItem(
+            with: PlaybackSource(asset: asset, patchedAsset: patchedAsset), metadata: item.externalMetadata)
+        guard let newItem = player.currentItem else { return }
+        newItem.select(track, in: group)
+        await seek(to: position.seconds)
+        if wasPlaying, newItem === player.currentItem, preparationID == nil {
+            play()
+        }
     }
 
     // MARK: Retrying

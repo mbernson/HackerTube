@@ -101,3 +101,9 @@ On tvOS, `MediaLayout` therefore puts the data in a different order, with half a
 The video and audio data itself doesn't change. If a file can't be reordered, for example because its header is malformed, it is played as it is.
 
 The drawback is that all videos on tvOS are now streamed through our own resource loader.
+
+## Switching languages on HomePods
+
+When the audio track is switched on an Apple TV that plays on HomePods, the player often goes back to the start or to another earlier position. After that, pausing stops the video, but not the sound. Both also happen when the original file is played directly. They don't happen in the simulator.
+
+`PlaybackController` therefore replaces the player item when its audio track changes, and starts the new one at the same position with the selected track. This interrupts playback for about a second. It is only done on tvOS, when the sound is played over AirPlay. Seeking back to the previous position solved the first problem, but not the second one, not even when pausing the player first.
