@@ -19,6 +19,32 @@ final class PlayerViewControllerDelegate: NSObject, AVPlayerViewControllerDelega
     private let logger = Logger(
         subsystem: Bundle.main.bundleIdentifier!, category: "PlayerViewControllerDelegate")
 
+    #if os(iOS)
+    func playerViewController(
+        _ playerViewController: AVPlayerViewController,
+        willBeginFullScreenPresentationWithAnimationCoordinator coordinator: any UIViewControllerTransitionCoordinator
+    ) {
+        playback?.fullScreenWillBegin(in: playerViewController)
+        coordinator.animate(alongsideTransition: nil) { [weak playback] context in
+            if context.isCancelled {
+                playback?.fullScreenDidEnd(in: playerViewController)
+            }
+        }
+    }
+
+    func playerViewController(
+        _ playerViewController: AVPlayerViewController,
+        willEndFullScreenPresentationWithAnimationCoordinator coordinator: any UIViewControllerTransitionCoordinator
+    ) {
+        // Swiping down to leave full screen can be cancelled halfway.
+        coordinator.animate(alongsideTransition: nil) { [weak playback] context in
+            if !context.isCancelled {
+                playback?.fullScreenDidEnd(in: playerViewController)
+            }
+        }
+    }
+    #endif
+
     func playerViewController(
         _ playerViewController: AVPlayerViewController,
         failedToStartPictureInPictureWithError error: Error
