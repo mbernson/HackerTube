@@ -16,6 +16,8 @@ final class ResourceLoader: NSObject, AVAssetResourceLoaderDelegate, URLSessionD
     let queue = DispatchQueue(label: "PatchedAsset.ResourceLoader")
 
     private let url: URL
+    /// The mirror to use, until it fails.
+    private var mirrorURL: URL?
     private let replacement: Data
     /// The position of the replacement in the resulting file.
     private let replacementRange: Range<Int>
@@ -32,17 +34,23 @@ final class ResourceLoader: NSObject, AVAssetResourceLoaderDelegate, URLSessionD
         let remaining: Range<Int>
         /// Puts the data in a different order, if needed.
         var reader: MediaLayout.Reader?
+        /// How many attempts failed before this one.
+        let retries: Int
     }
 
     private var requests: [Int: Request] = [:]
     private var session: URLSession?
 
-    /// - Parameter layout: The order that the header expects the media data in, with positions in the original file.
+    /// - Parameters:
+    ///   - url: The location that redirects to a mirror.
+    ///   - mirrorURL: The mirror to start with.
+    ///   - layout: The order that the header expects the media data in, with positions in the original file.
     init(
-        url: URL, originalLength: Int, replacing range: Range<Int>, with replacement: Data,
+        url: URL, mirrorURL: URL, originalLength: Int, replacing range: Range<Int>, with replacement: Data,
         layout: MediaLayout? = nil
     ) {
         self.url = url
+        self.mirrorURL = mirrorURL
         self.replacement = replacement
         self.layout = layout
         replacementRange = range.lowerBound..<range.lowerBound + replacement.count
@@ -55,6 +63,8 @@ final class ResourceLoader: NSObject, AVAssetResourceLoaderDelegate, URLSessionD
         delegateQueue.underlyingQueue = queue
         let configuration = URLSessionConfiguration.default
         configuration.urlCache = nil
+        // A mirror that stops responding would otherwise interrupt playback for a minute.
+        configuration.timeoutIntervalForRequest = 10
         session = URLSession(configuration: configuration, delegate: self, delegateQueue: delegateQueue)
     }
 
@@ -67,7 +77,9 @@ final class ResourceLoader: NSObject, AVAssetResourceLoaderDelegate, URLSessionD
     }
 
     /// Responds with the data in the range, one part at a time.
-    private func load(_ range: Range<Int>, for loadingRequest: AVAssetResourceLoadingRequest) {
+    private func load(
+        _ range: Range<Int>, for loadingRequest: AVAssetResourceLoadingRequest, retries: Int = 0
+    ) {
         var range = range
         if replacementRange.contains(range.lowerBound), !range.isEmpty {
             let part = range.clamped(to: replacementRange)
@@ -97,9 +109,10 @@ final class ResourceLoader: NSObject, AVAssetResourceLoaderDelegate, URLSessionD
                 source = layout.sourceRange(for: source)
             }
         }
-        let task = session.dataTask(with: URLRequest(url: url, byteRange: source))
+        let task = session.dataTask(with: URLRequest(url: mirrorURL ?? url, byteRange: source))
         requests[task.taskIdentifier] = Request(
-            loadingRequest: loadingRequest, task: task, remaining: end..<range.upperBound, reader: reader)
+            loadingRequest: loadingRequest, task: task, remaining: end..<range.upperBound, reader: reader,
+            retries: retries)
         task.resume()
     }
 
@@ -145,9 +158,11 @@ final class ResourceLoader: NSObject, AVAssetResourceLoaderDelegate, URLSessionD
     ) {
         // Any other response than partial content would be data for the wrong position.
         let isPartialContent = (response as? HTTPURLResponse)?.statusCode == 206
-        if !isPartialContent, let request = requests.removeValue(forKey: dataTask.taskIdentifier) {
+        if isPartialContent {
+            mirrorURL = response.url
+        } else if let request = requests.removeValue(forKey: dataTask.taskIdentifier) {
             // Cancelling the task would otherwise hide that this is a problem with the server.
-            request.loadingRequest.finishLoading(with: URLError(.badServerResponse))
+            fail(request, with: URLError(.badServerResponse))
         }
         completionHandler(isPartialContent ? .allow : .cancel)
     }
@@ -161,11 +176,24 @@ final class ResourceLoader: NSObject, AVAssetResourceLoaderDelegate, URLSessionD
     func urlSession(_ session: URLSession, task: URLSessionTask, didCompleteWithError error: Error?) {
         guard let request = requests.removeValue(forKey: task.taskIdentifier) else { return }
         if let error {
-            request.loadingRequest.finishLoading(with: error)
+            fail(request, with: error)
         } else if let reader = request.reader, !reader.isFinished {
-            request.loadingRequest.finishLoading(with: URLError(.networkConnectionLost))
+            fail(request, with: URLError(.networkConnectionLost))
         } else {
             load(request.remaining, for: request.loadingRequest)
         }
+    }
+
+    /// Continues where the request failed, most likely on a different mirror. Gives up after two retries.
+    private func fail(_ request: Request, with error: Error) {
+        mirrorURL = nil
+        guard request.retries < 2, let dataRequest = request.loadingRequest.dataRequest else {
+            request.loadingRequest.finishLoading(with: error)
+            return
+        }
+        let position = Int(dataRequest.currentOffset)
+        load(
+            position..<max(position, request.remaining.upperBound), for: request.loadingRequest,
+            retries: request.retries + 1)
     }
 }

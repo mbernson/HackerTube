@@ -71,8 +71,9 @@ public final class PatchedAsset: Sendable {
             ? repaired : try MP4HeaderEditor.header(byAdding: tracks, to: repaired, at: original.moovOffset)
         let moovEnd = original.moovOffset + original.moov.count
         loader = ResourceLoader(
+            url: videoURL,
             // Keep using the mirror that the header came from, instead of being redirected to a random one every time.
-            url: original.url,
+            mirrorURL: original.url,
             originalLength: original.length,
             replacing: original.moovOffset - original.prefix.count..<moovEnd,
             with: original.prefix + moov,

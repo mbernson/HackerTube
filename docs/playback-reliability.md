@@ -71,7 +71,7 @@ I started the same talk six times in the iOS simulator on 21 December 2026. Two 
 ## Limitations
 
 - Only a player item that fails is retried. If a video stalls without failing, it is left to `AVPlayer`.
-- A mirror that fails halfway through a video makes it stall, without an error. In a test with a local server, it was therefore not retried.
+- A mirror that fails halfway through a video makes it stall, without an error. In a test with a local server, it was therefore not retried. Videos that are streamed through `PatchedAsset` are an exception: after an error, or 10 seconds without data, `ResourceLoader` continues on another mirror.
 - A mirror that is slow, but does respond, is not replaced by a faster one.
 - A mirror that times out delays the first retry until the system gives up on the connection.
 
