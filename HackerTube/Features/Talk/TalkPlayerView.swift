@@ -19,10 +19,11 @@ struct TalkPlayerView: View {
         VideoPlayerView(playback: playback)
             .accessibilityIdentifier("Video")
             .onDisappear {
-                // Keep playing when the video continues in Picture in Picture, or when the shared player has
-                // already moved on to another talk (that is why this view is being removed).
+                // Keep playing when the video continues in Picture in Picture or full screen (which covers this
+                // view, so it disappears), or when the shared player has already moved on to another talk (that is
+                // why this view is being removed).
                 let showsCurrentTalk = talk == nil || playback.currentTalk?.id == talk?.id
-                if showsCurrentTalk && !playback.isPictureInPictureActive {
+                if showsCurrentTalk && !playback.isPictureInPictureActive && !playback.isFullScreenActive {
                     playback.pause()
                 }
             }

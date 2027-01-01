@@ -57,6 +57,16 @@ final class PlaybackController {
     @ObservationIgnored
     private weak var pictureInPictureViewController: AVPlayerViewController?
 
+    /// The inline player view controller that the user expanded to full screen, if any.
+    @ObservationIgnored
+    private weak var fullScreenViewController: AVPlayerViewController?
+
+    /// Whether an inline player is expanded to full screen. This is never the case on tvOS and visionOS, where the app
+    /// presents the full-screen player itself.
+    var isFullScreenActive: Bool {
+        fullScreenViewController != nil
+    }
+
     /// Called when the user asks to return from Picture in Picture to the full player UI.
     @ObservationIgnored
     var onRestoreUserInterface: (@MainActor (Talk, Recording) async -> Void)?
@@ -473,6 +483,18 @@ final class PlaybackController {
             currentLanguage = language
         }
         options?.selectedLanguage = language
+    }
+
+    // MARK: Full screen
+
+    func fullScreenWillBegin(in playerViewController: AVPlayerViewController) {
+        fullScreenViewController = playerViewController
+    }
+
+    func fullScreenDidEnd(in playerViewController: AVPlayerViewController) {
+        if fullScreenViewController === playerViewController {
+            fullScreenViewController = nil
+        }
     }
 
     // MARK: Picture in Picture
