@@ -10,7 +10,8 @@ import AVFoundation
 /// A remote MP4 video that is streamed with a different header than the file on the server.
 ///
 /// This adds subtitle tracks, so they show up in the native player, and repairs files that would play multiple
-/// languages at once. Videos that need neither are better played directly.
+/// languages at once. It can also change the order of the video and audio data, see ``MediaLayout``. Videos that need
+/// none of this are better played directly.
 ///
 /// The asset's header comes from memory. All other requests are passed on to the server, at an adjusted position.
 public final class PatchedAsset: Sendable {
@@ -41,9 +42,12 @@ public final class PatchedAsset: Sendable {
     /// How to retry the requests that have to finish before playback can start. That is why there are only a few retries.
     public static let defaultRetryPolicy = PlaybackRetryPolicy(delays: [.milliseconds(250), .seconds(1)])
 
-    /// - Parameter subtitles: The files to add. If this is empty, the video is only repaired.
+    /// - Parameters:
+    ///   - subtitles: The files to add. If this is empty, the video is only repaired.
+    ///   - groupsChunks: Whether to change the order of the video and audio data, see ``MediaLayout``.
     public init(
-        videoURL: URL, subtitles: [SubtitleFile], retryPolicy: PlaybackRetryPolicy = defaultRetryPolicy
+        videoURL: URL, subtitles: [SubtitleFile], groupsChunks: Bool = false,
+        retryPolicy: PlaybackRetryPolicy = defaultRetryPolicy
     ) async throws {
         let configuration = URLSessionConfiguration.ephemeral
         configuration.timeoutIntervalForRequest = 10
@@ -56,17 +60,24 @@ public final class PatchedAsset: Sendable {
         guard !tracks.isEmpty || subtitles.isEmpty else { throw LoadingError.noSubtitles }
 
         let original = try await header
-        let repaired = MP4HeaderEditor.repairingTrackSelection(in: original.moov)
+        var repaired = MP4HeaderEditor.repairingTrackSelection(in: original.moov)
+        var layout: MediaLayout?
+        if groupsChunks, let grouped = MediaLayout.grouping(repaired) {
+            repaired = grouped.moov
+            layout = grouped.layout
+        }
         let moov =
             subtitles.isEmpty
             ? repaired : try MP4HeaderEditor.header(byAdding: tracks, to: repaired, at: original.moovOffset)
         let moovEnd = original.moovOffset + original.moov.count
         loader = ResourceLoader(
+            url: videoURL,
             // Keep using the mirror that the header came from, instead of being redirected to a random one every time.
-            url: original.url,
+            mirrorURL: original.url,
             originalLength: original.length,
             replacing: original.moovOffset - original.prefix.count..<moovEnd,
-            with: original.prefix + moov
+            with: original.prefix + moov,
+            layout: layout
         )
 
         // A scheme that AVFoundation doesn't know makes it use the resource loader.

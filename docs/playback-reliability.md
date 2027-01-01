@@ -71,7 +71,7 @@ I started the same talk six times in the iOS simulator on 21 December 2026. Two 
 ## Limitations
 
 - Only a player item that fails is retried. If a video stalls without failing, it is left to `AVPlayer`.
-- A mirror that fails halfway through a video makes it stall, without an error. In a test with a local server, it was therefore not retried.
+- A mirror that fails halfway through a video makes it stall, without an error. In a test with a local server, it was therefore not retried. Videos that are streamed through `PatchedAsset` are an exception: after an error, or 10 seconds without data, `ResourceLoader` continues on another mirror.
 - A mirror that is slow, but does respond, is not replaced by a faster one.
 - A mirror that times out delays the first retry until the system gives up on the connection.
 
@@ -86,3 +86,24 @@ I started the same talk six times in the iOS simulator on 21 December 2026. Two 
 | [`PlaybackControllerTests.swift`](../HackerTubeTests/PlaybackControllerTests.swift) | Tests for giving up and loading again |
 
 Retries are logged by `PlaybackController`. Filter the console on "Retry" or "Giving up" to see them.
+
+## Sound that stops on HomePods
+
+On an Apple TV with HomePods as its audio output, the sound of a talk stopped after a few minutes, while the video continued. Pausing and playing again, or seeking, brought it back. The player doesn't report anything when this happens: its status stays "playing", and there is no stall, error or route change. So the app can't detect it.
+
+Others describe the same problem [on Apple's developer forum](https://developer.apple.com/forums/thread/866788) and [in Kivo](https://github.com/kivodev/kivo/issues/374). According to the forum post, it depends on how the file alternates between video and audio. The recordings that were affected here alternate every few hundredths of a second. The underlying cause is unknown.
+
+On tvOS, `MediaLayout` therefore puts the data in a different order, with half a second of every track at a time:
+
+1. It calculates new positions for all chunks, and writes those to the header that `PatchedAsset` already serves from memory.
+2. `ResourceLoader` requests the original data from the server, and puts it in the new order while it is being loaded.
+
+The video and audio data itself doesn't change. If a file can't be reordered, for example because its header is malformed, it is played as it is.
+
+The drawback is that all videos on tvOS are now streamed through our own resource loader.
+
+## Switching languages on HomePods
+
+When the audio track is switched on an Apple TV that plays on HomePods, the player often goes back to the start or to another earlier position. After that, pausing stops the video, but not the sound. Both also happen when the original file is played directly. They don't happen in the simulator.
+
+`PlaybackController` therefore replaces the player item when its audio track changes, and starts the new one at the same position with the selected track. This interrupts playback for about a second. It is only done on tvOS, when the sound is played over AirPlay. Seeking back to the previous position solved the first problem, but not the second one, not even when pausing the player first.
